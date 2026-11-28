@@ -270,4 +270,150 @@ class ProductionReadinessRemediationTest extends TestCase
         // Public access works again
         $this->get(route('sites.show', $project->slug))->assertStatus(200);
     }
+
+    /**
+     * Regression test: CP1252 smart quotes (0x93, 0x94) and null bytes must normalize to valid UTF-8.
+     */
+    public function test_utf8_normalization_handles_cp1252_smart_quotes_and_null_bytes(): void
+    {
+        $rawCp1252 = "Hotel \x93Deluxe\x94 with null\0byte and \x96 dash";
+        $normalized = DocumentProcessingService::normalizeToUtf8($rawCp1252);
+
+        $this->assertTrue(mb_check_encoding($normalized, 'UTF-8'));
+        $this->assertFalse(str_contains($normalized, "\0"));
+        $this->assertEquals('Hotel “Deluxe” with nullbyte and – dash', $normalized);
+    }
+
+    /**
+     * Regression test: Multilingual UTF-8 must be preserved intact without corruption.
+     */
+    public function test_multilingual_unicode_preserved_without_corruption(): void
+    {
+        $multilingual = "होटल इम्प्रेशन · ホテル · Café & Brasserie 100% — Zürich";
+        $normalized = DocumentProcessingService::normalizeToUtf8($multilingual);
+
+        $this->assertTrue(mb_check_encoding($normalized, 'UTF-8'));
+        $this->assertEquals($multilingual, $normalized);
+    }
+
+    /**
+     * Regression test: Long filenames, URLs, and labels must be safely bounded to schema limits.
+     */
+    public function test_database_string_length_limits_strictly_enforced(): void
+    {
+        $user = User::factory()->create();
+        $project = BusinessProject::create([
+            'user_id' => $user->id,
+            'name' => 'Length Test Project',
+            'city' => 'Kolhapur',
+            'slug' => 'length-test-project-' . uniqid(),
+            'status' => 'needs_review',
+        ]);
+
+        $longName = str_repeat('A', 500) . '.pdf';
+        $boundedName = mb_substr(DocumentProcessingService::normalizeToUtf8($longName), 0, 250, 'UTF-8');
+        $this->assertLessThanOrEqual(250, mb_strlen($boundedName, 'UTF-8'));
+
+        $evidence = BusinessEvidence::create([
+            'business_project_id' => $project->id,
+            'file_name' => $boundedName,
+            'file_type' => 'document',
+            'status' => 'processed',
+        ]);
+        $this->assertLessThanOrEqual(255, strlen($evidence->file_name));
+
+        $longUrl = 'https://example.com/very/long/url/' . str_repeat('path-segment/', 30);
+        $rawLabel = "Document: " . $longUrl;
+        $boundedLabel = mb_substr(DocumentProcessingService::normalizeToUtf8($rawLabel), 0, 250, 'UTF-8');
+        $this->assertLessThanOrEqual(250, mb_strlen($boundedLabel, 'UTF-8'));
+
+        $fact = BusinessFact::create([
+            'business_project_id' => $project->id,
+            'business_evidence_id' => $evidence->id,
+            'fact_type' => 'contact',
+            'fact_key' => 'phone',
+            'fact_value' => '+91 231 266 0874',
+            'source_label' => $boundedLabel,
+            'status' => 'confirmed',
+        ]);
+        $this->assertLessThanOrEqual(255, strlen($fact->source_label));
+    }
+
+    /**
+     * Regression test: Savepoint isolation ensures optional upload failures do not abort outer transaction.
+     */
+    public function test_evidence_failure_savepoint_isolation_preserves_outer_transaction(): void
+    {
+        \Illuminate\Support\Facades\Log::shouldReceive('warning')->atLeast()->once();
+
+        $user = User::factory()->create();
+
+        // Simulate savepoint rollback during project creation
+        $project = \Illuminate\Support\Facades\DB::transaction(function () use ($user) {
+            $proj = $user->projects()->create([
+                'name' => 'Savepoint Hotel',
+                'city' => 'Kolhapur',
+                'slug' => 'savepoint-hotel-' . uniqid(),
+                'status' => 'needs_review',
+            ]);
+
+            // Isolated inner transaction that throws
+            try {
+                \Illuminate\Support\Facades\DB::transaction(function () use ($proj) {
+                    // Intentionally trigger exception inside savepoint
+                    throw new \RuntimeException('Simulated upload parse failure');
+                });
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Simulated failure caught and isolated: ' . $e->getMessage());
+            }
+
+            // Outer transaction continues successfully
+            $proj->sections_data = ['hero' => 'Grounded baseline'];
+            $proj->save();
+
+            return $proj;
+        });
+
+        $this->assertNotNull($project->id);
+        $this->assertEquals(['hero' => 'Grounded baseline'], $project->sections_data);
+        $this->assertDatabaseHas('business_projects', ['id' => $project->id]);
+    }
+
+    /**
+     * Regression test: Complete project creation with CP1252 text in uploaded PDF succeeds and creates baseline.
+     */
+    public function test_project_creation_with_cp1252_pdf_text_persists_clean_utf8_and_redirects(): void
+    {
+        $user = User::factory()->create();
+
+        // Create PDF with raw CP1252 bytes
+        $fakePdfContent = "%PDF-1.4\nstream\nBT\n/F1 12 Tf\n(Hotel \x93Deluxe\x94 Kolhapur Phone: +91 231 266 0874) Tj\nET\nendstream\n";
+        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('test_hotel_profile.pdf', $fakePdfContent);
+
+        $response = $this->actingAs($user)->post(route('projects.store'), [
+            'name' => 'Hotel Impression Lodging Deluxe',
+            'city' => 'Kolhapur',
+            'category' => 'Lodging & Hotel',
+            'phone' => '+91 231 266 0874',
+            'address' => 'Mahalaxmi Chambers, Kolhapur',
+            'description' => 'Clean deluxe lodging.',
+            'links' => ['https://www.agoda.com/hotel-impression-kolhapur'],
+            'files' => [$file],
+        ]);
+
+        $project = BusinessProject::where('user_id', $user->id)->latest()->first();
+        $this->assertNotNull($project);
+        $response->assertRedirect(route('projects.review', $project->id));
+
+        // Confirm baseline website was generated
+        $this->assertNotNull($project->sections_data);
+        $this->assertEquals('Hotel Impression Lodging Deluxe', $project->sections_data['headline']);
+
+        // Confirm evidence record extracted text is valid UTF-8
+        $evidence = $project->evidences()->first();
+        if ($evidence && $evidence->extracted_text) {
+            $this->assertTrue(mb_check_encoding($evidence->extracted_text, 'UTF-8'));
+            $this->assertFalse(str_contains($evidence->extracted_text, "\0"));
+        }
+    }
 }

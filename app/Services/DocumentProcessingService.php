@@ -20,6 +20,35 @@ class DocumentProcessingService
     protected const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
     /**
+     * Normalize text to guaranteed valid UTF-8.
+     * Safely handles Windows-1252/ISO-8859-1 encodings (smart quotes, dashes),
+     * preserves valid multilingual Unicode, strips null bytes, and discards invalid byte sequences.
+     */
+    public static function normalizeToUtf8(?string $text): string
+    {
+        if ($text === null || $text === '') {
+            return '';
+        }
+
+        // Remove null bytes which PostgreSQL cannot store in text columns
+        $cleaned = str_replace("\0", '', $text);
+
+        // Check if string is already valid UTF-8
+        if (!mb_check_encoding($cleaned, 'UTF-8')) {
+            // Attempt conversion from Windows-1252 / ISO-8859-1 (covers 0x93/0x94 smart quotes, 0x96/0x97 dashes, etc.)
+            $converted = @mb_convert_encoding($cleaned, 'UTF-8', 'Windows-1252, ISO-8859-1, UTF-8');
+            if ($converted !== false && mb_check_encoding($converted, 'UTF-8')) {
+                $cleaned = $converted;
+            }
+        }
+
+        // Final guarantee: discard any remaining invalid UTF-8 sequences
+        $result = @iconv('UTF-8', 'UTF-8//IGNORE', $cleaned);
+
+        return $result !== false ? $result : '';
+    }
+
+    /**
      * Store and process an uploaded evidence file.
      */
     public function processUpload(BusinessProject $project, UploadedFile $file): BusinessEvidence
@@ -81,14 +110,17 @@ class DocumentProcessingService
             }
         }
 
+        // Enforce column bounds and UTF-8 validity for PostgreSQL compatibility
+        $boundedFileName = mb_substr(self::normalizeToUtf8($originalName), 0, 250, 'UTF-8');
+
         return BusinessEvidence::create([
             'business_project_id' => $project->id,
             'file_path' => $path,
-            'file_name' => $originalName,
+            'file_name' => $boundedFileName,
             'file_type' => $fileType,
             'file_size' => $size,
-            'mime_type' => $mime,
-            'extracted_text' => $extractedText,
+            'mime_type' => $mime ? mb_substr($mime, 0, 100, 'UTF-8') : null,
+            'extracted_text' => $extractedText ? self::normalizeToUtf8($extractedText) : null,
             'status' => $status,
             'metadata' => $metadata,
         ]);
@@ -143,7 +175,7 @@ class DocumentProcessingService
             }
         }
 
-        $fullText = trim(implode("\n", $extractedChunks));
+        $fullText = self::normalizeToUtf8(trim(implode("\n", $extractedChunks)));
         $fullText = preg_replace('/[ \t]+/', ' ', $fullText);
         $fullText = preg_replace('/(\r?\n){3,}/', "\n\n", $fullText);
 

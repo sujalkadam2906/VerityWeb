@@ -150,7 +150,8 @@ class FactExtractionService
     public function extractFromEvidence(BusinessEvidence $evidence): void
     {
         $project = $evidence->project;
-        $sourceLabel = $evidence->file_type === 'url' ? ($evidence->source_url ?: $evidence->file_name) : "Document: {$evidence->file_name}";
+        $rawLabel = $evidence->file_type === 'url' ? ($evidence->source_url ?: $evidence->file_name) : "Document: {$evidence->file_name}";
+        $sourceLabel = mb_substr(DocumentProcessingService::normalizeToUtf8($rawLabel), 0, 250, 'UTF-8');
         $text = $evidence->extracted_text ?: '';
         $meta = $evidence->metadata ?: [];
 

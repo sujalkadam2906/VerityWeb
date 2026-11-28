@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -91,30 +92,42 @@ class ProjectController extends Controller
             // 1. Sync intake baseline facts
             $factService->syncIntakeFacts($project);
 
-            // 2. Process uploaded evidence documents (PDFs, Images)
+            // 2. Process uploaded evidence documents (PDFs, Images) with savepoint isolation
             if ($request->hasFile('files')) {
                 foreach ($request->file('files') as $uploadedFile) {
                     if ($uploadedFile && $uploadedFile->isValid()) {
                         try {
-                            $evidence = $docService->processUpload($project, $uploadedFile);
-                            $factService->extractFromEvidence($evidence);
+                            DB::transaction(function () use ($docService, $factService, $project, $uploadedFile) {
+                                $evidence = $docService->processUpload($project, $uploadedFile);
+                                $factService->extractFromEvidence($evidence);
+                            });
                         } catch (\Throwable $e) {
-                            // Non-fatal: Record failed evidence without crashing project creation
+                            Log::warning('Skipped optional evidence upload due to processing error', [
+                                'project_id' => $project->id,
+                                'file' => $uploadedFile->getClientOriginalName(),
+                                'error' => $e->getMessage(),
+                            ]);
                         }
                     }
                 }
             }
 
-            // 3. Process online presence links safely with SSRF protection
+            // 3. Process online presence links safely with SSRF protection and savepoint isolation
             foreach ($links as $link) {
                 if (!empty($link)) {
                     try {
-                        $evidence = $sourceService->researchUrl($project, $link);
-                        if ($evidence && $evidence->status === 'processed') {
-                            $factService->extractFromEvidence($evidence);
-                        }
+                        DB::transaction(function () use ($sourceService, $factService, $project, $link) {
+                            $evidence = $sourceService->researchUrl($project, $link);
+                            if ($evidence && $evidence->status === 'processed') {
+                                $factService->extractFromEvidence($evidence);
+                            }
+                        });
                     } catch (\Throwable $e) {
-                        // Non-fatal: Continue processing other sources
+                        Log::warning('Skipped optional online source due to research error', [
+                            'project_id' => $project->id,
+                            'url' => $link,
+                            'error' => $e->getMessage(),
+                        ]);
                     }
                 }
             }

@@ -25,7 +25,7 @@ class SourceResearchService
         if (!$safety['safe']) {
             return BusinessEvidence::create([
                 'business_project_id' => $project->id,
-                'file_name' => parse_url($normalized, PHP_URL_HOST) ?: $normalized,
+                'file_name' => mb_substr(DocumentProcessingService::normalizeToUtf8(parse_url($normalized, PHP_URL_HOST) ?: $normalized), 0, 250, 'UTF-8'),
                 'file_type' => 'url',
                 'source_url' => $normalized,
                 'status' => 'failed',
@@ -66,7 +66,7 @@ class SourceResearchService
             if (!$response->successful()) {
                 return BusinessEvidence::create([
                     'business_project_id' => $project->id,
-                    'file_name' => parse_url($normalized, PHP_URL_HOST) ?: $normalized,
+                    'file_name' => mb_substr(DocumentProcessingService::normalizeToUtf8(parse_url($normalized, PHP_URL_HOST) ?: $normalized), 0, 250, 'UTF-8'),
                     'file_type' => 'url',
                     'source_url' => $normalized,
                     'status' => 'failed',
@@ -79,13 +79,14 @@ class SourceResearchService
 
             $body = substr($response->body(), 0, self::MAX_BYTES);
             $parsedContent = $this->parseHtmlContent($body);
+            $rawFileName = $parsedContent['title'] ?: (parse_url($normalized, PHP_URL_HOST) ?: $normalized);
 
             return BusinessEvidence::create([
                 'business_project_id' => $project->id,
-                'file_name' => $parsedContent['title'] ?: (parse_url($normalized, PHP_URL_HOST) ?: $normalized),
+                'file_name' => mb_substr(DocumentProcessingService::normalizeToUtf8($rawFileName), 0, 250, 'UTF-8'),
                 'file_type' => 'url',
                 'source_url' => $normalized,
-                'extracted_text' => $parsedContent['text'],
+                'extracted_text' => DocumentProcessingService::normalizeToUtf8($parsedContent['text']),
                 'status' => 'processed',
                 'metadata' => [
                     'status_code' => $statusCode,
@@ -98,7 +99,7 @@ class SourceResearchService
         } catch (\Throwable $e) {
             return BusinessEvidence::create([
                 'business_project_id' => $project->id,
-                'file_name' => parse_url($normalized, PHP_URL_HOST) ?: $normalized,
+                'file_name' => mb_substr(DocumentProcessingService::normalizeToUtf8(parse_url($normalized, PHP_URL_HOST) ?: $normalized), 0, 250, 'UTF-8'),
                 'file_type' => 'url',
                 'source_url' => $normalized,
                 'status' => 'failed',
@@ -254,9 +255,9 @@ class SourceResearchService
         $plainText = preg_replace('/(\r?\n){3,}/', "\n\n", $plainText);
 
         return [
-            'title' => Str::limit($title, 150),
-            'description' => Str::limit($description, 300),
-            'text' => Str::limit($plainText, 8000),
+            'title' => mb_substr(DocumentProcessingService::normalizeToUtf8($title), 0, 250, 'UTF-8'),
+            'description' => mb_substr(DocumentProcessingService::normalizeToUtf8($description), 0, 500, 'UTF-8'),
+            'text' => mb_substr(DocumentProcessingService::normalizeToUtf8($plainText), 0, 8000, 'UTF-8'),
             'phones' => array_slice($phones, 0, 5),
             'emails' => array_slice($emails, 0, 5),
         ];

@@ -119,8 +119,8 @@ class ProjectController extends Controller
                 }
             }
 
-            // Pre-seed grounded sections
-            $project->sections_data = $generationService->generateWebsite($project);
+            // Pre-seed grounded sections deterministically (fast, reliable intake creation)
+            $project->sections_data = $generationService->generateBaselineWebsite($project);
             $project->save();
 
             return $project;

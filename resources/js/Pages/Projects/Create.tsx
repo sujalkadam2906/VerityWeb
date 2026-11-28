@@ -70,15 +70,37 @@ export default function Create({ project, isEditing = false }: CreateProps) {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        const submitOptions = {
+            forceFormData: true,
+            onError: (errs: Record<string, string>) => {
+                if (errs.name || errs.city || errs.category || errs.address || errs.phone || errs.description) {
+                    setStep(0);
+                } else if (Object.keys(errs).some((k) => k.startsWith('links'))) {
+                    setStep(1);
+                } else if (Object.keys(errs).some((k) => k.startsWith('files'))) {
+                    setStep(2);
+                }
+            },
+        };
+
         if (isEditing && project) {
             post(route('projects.update', project.id), {
-                forceFormData: true,
+                ...submitOptions,
                 headers: { 'X-HTTP-Method-Override': 'PUT' },
             });
         } else {
-            post(route('projects.store'), { forceFormData: true });
+            post(route('projects.store'), submitOptions);
         }
     };
+
+    const stepHasError = (i: number): boolean => {
+        if (i === 0) return Boolean(errors.name || errors.city || errors.category || errors.address || errors.phone || errors.description);
+        if (i === 1) return Object.keys(errors).some((k) => k.startsWith('links'));
+        if (i === 2) return Object.keys(errors).some((k) => k.startsWith('files'));
+        return false;
+    };
+
+    const hasAnyErrors = Object.keys(errors).length > 0;
 
     const canContinue = () => {
         if (step === 0) return Boolean(data.name.trim() && data.city.trim());
@@ -113,14 +135,16 @@ export default function Create({ project, isEditing = false }: CreateProps) {
                             >
                                 <span
                                     className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
-                                        i < step
+                                        stepHasError(i)
+                                            ? 'bg-red-100 text-red-700 ring-2 ring-red-400 font-bold'
+                                            : i < step
                                             ? 'bg-emerald-600 text-white'
                                             : i === step
                                             ? 'bg-indigo-600 text-white shadow-sm'
                                             : 'bg-slate-100 text-slate-500'
                                     }`}
                                 >
-                                    {i < step ? '✓' : i + 1}
+                                    {stepHasError(i) ? '!' : (i < step ? '✓' : i + 1)}
                                 </span>
                                 <span>{label}</span>
                             </button>
@@ -130,6 +154,22 @@ export default function Create({ project, isEditing = false }: CreateProps) {
 
                 {/* Form Card */}
                 <section className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
+                    {hasAnyErrors && (
+                        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 shadow-sm animate-in fade-in duration-200">
+                            <div className="flex items-center gap-2 font-semibold text-red-900">
+                                <span>⚠️ Form Submission Errors</span>
+                            </div>
+                            <p className="mt-1 text-xs text-red-700">
+                                Please resolve the issues below before continuing:
+                            </p>
+                            <ul className="mt-2 list-disc list-inside space-y-1 text-xs text-red-700 font-medium">
+                                {Object.entries(errors).map(([k, msg]) => (
+                                    <li key={k}>{msg}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+
                     <div className="mb-7">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600">
                             Step {step + 1} of 4
@@ -202,6 +242,9 @@ export default function Create({ project, isEditing = false }: CreateProps) {
                                             placeholder="e.g. Café & coffee shop"
                                             className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                                         />
+                                        {errors.category && (
+                                            <p className="mt-1 text-xs text-red-600">{errors.category}</p>
+                                        )}
                                     </div>
                                 </div>
 
@@ -217,6 +260,9 @@ export default function Create({ project, isEditing = false }: CreateProps) {
                                             placeholder="e.g. (503) 555-0142"
                                             className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                                         />
+                                        {errors.phone && (
+                                            <p className="mt-1 text-xs text-red-600">{errors.phone}</p>
+                                        )}
                                     </div>
 
                                     <div>
@@ -230,6 +276,9 @@ export default function Create({ project, isEditing = false }: CreateProps) {
                                             placeholder="e.g. 124 Maple Street"
                                             className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                                         />
+                                        {errors.address && (
+                                            <p className="mt-1 text-xs text-red-600">{errors.address}</p>
+                                        )}
                                     </div>
                                 </div>
 
@@ -244,6 +293,9 @@ export default function Create({ project, isEditing = false }: CreateProps) {
                                         rows={3}
                                         className="mt-2 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                                     />
+                                    {errors.description && (
+                                        <p className="mt-1 text-xs text-red-600">{errors.description}</p>
+                                    )}
                                 </div>
                             </div>
                         )}
@@ -282,6 +334,16 @@ export default function Create({ project, isEditing = false }: CreateProps) {
                                             {isInvalid && (
                                                 <p className="mt-1 text-xs text-red-600">
                                                     Please enter a valid URL starting with https://
+                                                </p>
+                                            )}
+                                            {errors[`links.${idx}`] && (
+                                                <p className="mt-1 text-xs text-red-600 font-medium">
+                                                    {errors[`links.${idx}`]}
+                                                </p>
+                                            )}
+                                            {idx === 0 && errors.links && (
+                                                <p className="mt-1 text-xs text-red-600 font-medium">
+                                                    {errors.links}
                                                 </p>
                                             )}
                                         </div>
@@ -327,6 +389,9 @@ export default function Create({ project, isEditing = false }: CreateProps) {
                                         onChange={handleFileInput}
                                     />
                                 </label>
+                                {errors.files && (
+                                    <p className="text-xs text-red-600 font-medium">{errors.files}</p>
+                                )}
 
                                 {data.files.length === 0 ? (
                                     <p className="text-center text-xs text-slate-500">
@@ -337,27 +402,34 @@ export default function Create({ project, isEditing = false }: CreateProps) {
                                         {data.files.map((file, idx) => (
                                             <div
                                                 key={idx}
-                                                className="flex items-center justify-between p-3.5"
+                                                className="flex flex-col p-3.5 space-y-1"
                                             >
-                                                <div className="flex items-center gap-3 min-w-0">
-                                                    <Icon name="file" className="h-5 w-5 text-indigo-600 shrink-0" />
-                                                    <div className="truncate">
-                                                        <p className="truncate text-sm font-medium text-slate-800">
-                                                            {file.name}
-                                                        </p>
-                                                        <p className="text-xs text-slate-400">
-                                                            {(file.size / 1024).toFixed(0)} KB · Ready to upload & extract
-                                                        </p>
+                                                <div className="flex items-center justify-between">
+                                                    <div className="flex items-center gap-3 min-w-0">
+                                                        <Icon name="file" className="h-5 w-5 text-indigo-600 shrink-0" />
+                                                        <div className="truncate">
+                                                            <p className="truncate text-sm font-medium text-slate-800">
+                                                                {file.name}
+                                                            </p>
+                                                            <p className="text-xs text-slate-400">
+                                                                {(file.size / 1024).toFixed(0)} KB · Ready to upload & extract
+                                                            </p>
+                                                        </div>
                                                     </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => removeFile(idx)}
+                                                        className="flex h-8 w-8 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                                                        title="Remove"
+                                                    >
+                                                        ×
+                                                    </button>
                                                 </div>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => removeFile(idx)}
-                                                    className="flex h-8 w-8 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                                                    title="Remove"
-                                                >
-                                                    ×
-                                                </button>
+                                                {errors[`files.${idx}`] && (
+                                                    <p className="text-xs text-red-600 font-medium">
+                                                        {errors[`files.${idx}`]}
+                                                    </p>
+                                                )}
                                             </div>
                                         ))}
                                     </div>
@@ -427,6 +499,19 @@ export default function Create({ project, isEditing = false }: CreateProps) {
                                         )}
                                     </div>
                                 ))}
+
+                                {hasAnyErrors && (
+                                    <div className="rounded-lg border border-red-200 bg-red-50 p-4">
+                                        <p className="text-xs font-semibold text-red-900">
+                                            ⚠️ Form errors must be resolved before proceeding:
+                                        </p>
+                                        <ul className="mt-1.5 list-disc list-inside space-y-1 text-xs text-red-700">
+                                            {Object.entries(errors).map(([k, m]) => (
+                                                <li key={k}>{m}</li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
 
                                 <div className="rounded-lg bg-indigo-50/60 border border-indigo-100 p-4">
                                     <p className="text-xs leading-5 text-indigo-900 font-medium">

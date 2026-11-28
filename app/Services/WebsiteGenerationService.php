@@ -16,6 +16,38 @@ class WebsiteGenerationService
     }
 
     /**
+     * Synthesize baseline grounded website sections deterministically (instant, no external AI network latency).
+     * Used during project intake pre-seeding so project creation is fast and resilient.
+     */
+    public function generateBaselineWebsite(BusinessProject $project): array
+    {
+        $facts = $this->collectConfirmedFacts($project);
+        $eligibleSections = ['Hero'];
+
+        if (!empty($facts['description']) || !empty($facts['category'])) {
+            $eligibleSections[] = 'Story';
+        }
+
+        $eligibleSections[] = 'Services';
+
+        $hasConfirmedHours = BusinessFact::where('business_project_id', $project->id)
+            ->where('fact_key', 'operating_hours')
+            ->where('status', 'confirmed')
+            ->where('user_confirmed', true)
+            ->exists();
+
+        if ($hasConfirmedHours && !empty($facts['operating_hours'])) {
+            $eligibleSections[] = 'Operating Hours';
+        }
+
+        if (!empty($facts['phone']) || !empty($facts['address']) || !empty($facts['city'])) {
+            $eligibleSections[] = 'Location & Contact';
+        }
+
+        return $this->deterministicSynthesis($project, $facts, $eligibleSections);
+    }
+
+    /**
      * Synthesize grounded website sections using verified facts and Gemini AI.
      */
     public function generateWebsite(BusinessProject $project): array

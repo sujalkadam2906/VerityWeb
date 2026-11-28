@@ -416,4 +416,99 @@ class ProductionReadinessRemediationTest extends TestCase
             $this->assertFalse(str_contains($evidence->extracted_text, "\0"));
         }
     }
+
+    /**
+     * Engine 2.0: Verify category-aware section synthesis, raster image base64 persistence,
+     * and editor update endpoints.
+     */
+    public function test_remediation_engine_two_features(): void
+    {
+        $user = User::factory()->create();
+        $genService = app(WebsiteGenerationService::class);
+        $docService = app(DocumentProcessingService::class);
+
+        // 1. Verify Lodging category generation
+        $lodgingProject = BusinessProject::create([
+            'user_id' => $user->id,
+            'name' => 'Grand Palace Hotel',
+            'city' => 'Jaipur',
+            'category' => 'Boutique Hotel & Resort',
+            'slug' => 'grand-palace-hotel-' . uniqid(),
+            'status' => 'draft',
+        ]);
+        $lodgingSections = $genService->generateBaselineWebsite($lodgingProject);
+        $this->assertEquals('lodging', $genService->detectCategoryKey('Boutique Hotel & Resort'));
+        $this->assertContains('Accommodations', $lodgingSections['sections']);
+        $this->assertContains('Contact', $lodgingSections['sections']);
+        $this->assertNotEmpty($lodgingSections['offerings']);
+
+        // Zero-hallucination regression check: unconfirmed amenities & policies must NEVER appear
+        $this->assertEmpty($lodgingSections['amenities']);
+        $this->assertNull($lodgingSections['policies']);
+        $this->assertNull($lodgingSections['location_transit']['transit_note']);
+
+        $serialized = json_encode($lodgingSections);
+        $this->assertStringNotContainsString('Attentive personal assistance and local guidance', $serialized);
+        $this->assertStringNotContainsString('Convenient location with straightforward access', $serialized);
+        $this->assertStringNotContainsString('Valid government photo identification requested', $serialized);
+        $this->assertStringNotContainsString('Verified Lodging Standards', $serialized);
+
+        // 2. Verify Dining category generation
+        $diningProject = BusinessProject::create([
+            'user_id' => $user->id,
+            'name' => 'The Rustic Bistro',
+            'city' => 'Pune',
+            'category' => 'Italian Restaurant & Pizzeria',
+            'slug' => 'the-rustic-bistro-' . uniqid(),
+            'status' => 'draft',
+        ]);
+        $diningSections = $genService->generateBaselineWebsite($diningProject);
+        $this->assertEquals('dining', $genService->detectCategoryKey('Italian Restaurant & Pizzeria'));
+        $this->assertContains('Menu & Specialties', $diningSections['sections']);
+        $this->assertContains('Contact', $diningSections['sections']);
+
+        // 3. Verify Image Upload via Editor endpoint
+        Storage::fake('local');
+        $fakeJpeg = "\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xFF\xDB\x00C\x00\xFF\xC0\x00\x11\x08\x00\x0A\x00\x0A\x03\x01\x11\x00\x02\x11\x01\x03\x11\x01\xFF\xDA\x00\x0C\x03\x01\x00\x02\x11\x03\x11\x00?\x00\xBF\x00\xFF\xD9";
+        $testImage = UploadedFile::fake()->createWithContent('catalogue_room.jpg', $fakeJpeg, 'image/jpeg');
+        $uploadRes = $this->actingAs($user)->post(route('projects.images.store', $lodgingProject->id), [
+            'image' => $testImage,
+            'category' => 'room_photo',
+        ]);
+        $uploadRes->assertRedirect();
+
+        $evidence = $lodgingProject->evidences()->where('file_type', 'image')->latest()->first();
+        $this->assertNotNull($evidence);
+        $this->assertEquals('room_photo', $evidence->metadata['category'] ?? null);
+
+        // 4. Verify Editor Section & Theme Settings Update
+        $patchRes = $this->actingAs($user)->patch(route('projects.update-sections', $lodgingProject->id), [
+            'sections_data' => array_merge($lodgingSections, [
+                'headline' => 'Updated Luxury Grand Palace Hotel',
+            ]),
+            'theme_settings' => [
+                'theme' => 'warm-classic',
+                'color' => '#B45309',
+                'font' => 'Playfair Display',
+                'spacing' => 52,
+            ],
+        ]);
+        $patchRes->assertRedirect();
+        $lodgingProject->refresh();
+        $this->assertEquals('Updated Luxury Grand Palace Hotel', $lodgingProject->sections_data['headline']);
+        $this->assertEquals('warm-classic', $lodgingProject->theme_settings['theme']);
+
+        // 5. Verify Public Asset Serving & Base64 Rehydration when file is deleted from disk
+        $filePath = Storage::disk('local')->path($evidence->file_path);
+        if (file_exists($filePath)) {
+            unlink($filePath);
+        }
+        $this->assertFileDoesNotExist($filePath);
+
+        // Serve asset as authenticated owner
+        $assetRes = $this->actingAs($user)->get(route('sites.asset', [$lodgingProject->slug, $evidence->id]));
+        $assetRes->assertStatus(200);
+        // File should be rehydrated back on disk
+        $this->assertFileExists($filePath);
+    }
 }

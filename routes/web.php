@@ -41,6 +41,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/projects/{project}/editor', [ProjectController::class, 'editor'])->name('projects.editor');
     Route::patch('/projects/{project}/sections', [ProjectController::class, 'updateSections'])->name('projects.update-sections');
     Route::post('/projects/{project}/regenerate-section', [ProjectController::class, 'regenerateSection'])->name('projects.regenerate-section');
+    Route::post('/projects/{project}/images', [ProjectController::class, 'uploadImage'])->name('projects.images.store');
+    Route::delete('/projects/{project}/images/{evidence}', [ProjectController::class, 'destroyImage'])->name('projects.images.destroy');
 
     // Publishing
     Route::get('/projects/{project}/publish', [ProjectController::class, 'publish'])->name('projects.publish');

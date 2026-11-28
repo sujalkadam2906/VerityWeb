@@ -26,6 +26,10 @@ class PublicSiteController extends Controller
                     'id' => $ev->id,
                     'file_name' => $ev->file_name,
                     'url' => route('sites.asset', [$project->slug, $ev->id]),
+                    'category' => $ev->metadata['category'] ?? 'gallery_photo',
+                    'page' => $ev->metadata['page'] ?? null,
+                    'width' => $ev->metadata['width'] ?? null,
+                    'height' => $ev->metadata['height'] ?? null,
                 ];
             })
             ->values()
@@ -50,9 +54,15 @@ class PublicSiteController extends Controller
 
     public function asset(string $slug, int $evidenceId): BinaryFileResponse
     {
-        $project = BusinessProject::where('slug', $slug)
-            ->where('is_published', true)
-            ->firstOrFail();
+        $project = BusinessProject::where('slug', $slug)->firstOrFail();
+
+        // Allow access if published, or if the authenticated user is the owner
+        if (!$project->is_published) {
+            $user = auth()->user();
+            if (!$user || $user->id !== $project->user_id) {
+                abort(404, 'Project is not published.');
+            }
+        }
 
         $evidence = $project->evidences()
             ->where('id', $evidenceId)
@@ -61,7 +71,17 @@ class PublicSiteController extends Controller
 
         $fullPath = Storage::disk('local')->path($evidence->file_path);
         if (!file_exists($fullPath)) {
-            abort(404, 'Asset not found on disk.');
+            // Rehydrate from stored base64 metadata if disk was wiped (e.g. Render container restart)
+            $metadata = $evidence->metadata ?? [];
+            if (!empty($metadata['base64_data'])) {
+                $dir = dirname($fullPath);
+                if (!is_dir($dir)) {
+                    mkdir($dir, 0755, true);
+                }
+                file_put_contents($fullPath, base64_decode($metadata['base64_data']));
+            } else {
+                abort(404, 'Asset not found on disk.');
+            }
         }
 
         return response()->file($fullPath, [

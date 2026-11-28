@@ -82,8 +82,9 @@ class ProjectController extends Controller
                 'kind' => 'general',
                 'slug' => $slug,
                 'theme_settings' => [
-                    'color' => '#4F46E5',
-                    'font' => 'Modern',
+                    'theme' => 'elegant-premium',
+                    'color' => '#C5A880',
+                    'font' => 'Playfair Display',
                     'spacing' => 48,
                 ],
                 'sections_data' => null,
@@ -409,9 +410,65 @@ class ProjectController extends Controller
     {
         $this->authorizeOwner($request, $project);
 
+        $imageAssets = $project->evidences()
+            ->where('file_type', 'image')
+            ->get()
+            ->map(function ($ev) use ($project) {
+                return [
+                    'id' => $ev->id,
+                    'file_name' => $ev->file_name,
+                    'url' => route('sites.asset', [$project->slug, $ev->id]),
+                    'category' => $ev->metadata['category'] ?? 'gallery_photo',
+                    'page' => $ev->metadata['page'] ?? null,
+                    'width' => $ev->metadata['width'] ?? null,
+                    'height' => $ev->metadata['height'] ?? null,
+                ];
+            })
+            ->values()
+            ->toArray();
+
         return Inertia::render('Projects/Editor', [
             'project' => $project,
+            'image_assets' => $imageAssets,
         ]);
+    }
+
+    public function uploadImage(Request $request, BusinessProject $project, DocumentProcessingService $docService): RedirectResponse
+    {
+        $this->authorizeOwner($request, $project);
+
+        $request->validate([
+            'image' => ['required', 'file', 'image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
+            'category' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $uploaded = $request->file('image');
+        $evidence = $docService->processUpload($project, $uploaded);
+
+        if ($evidence && !empty($request->input('category'))) {
+            $metadata = $evidence->metadata ?? [];
+            $metadata['category'] = $request->input('category');
+            $evidence->metadata = $metadata;
+            $evidence->save();
+        }
+
+        return back()->with('success', 'Image uploaded successfully.');
+    }
+
+    public function destroyImage(Request $request, BusinessProject $project, BusinessEvidence $evidence): RedirectResponse
+    {
+        $this->authorizeOwner($request, $project);
+
+        if ($evidence->business_project_id !== $project->id) {
+            abort(403);
+        }
+
+        if ($evidence->file_path && Storage::disk('local')->exists($evidence->file_path)) {
+            Storage::disk('local')->delete($evidence->file_path);
+        }
+        $evidence->delete();
+
+        return back()->with('success', 'Image removed.');
     }
 
     public function updateSections(Request $request, BusinessProject $project): RedirectResponse

@@ -28,7 +28,8 @@ RUN apk add --no-cache \
     icu-dev \
     oniguruma-dev \
     git \
-    unzip
+    unzip \
+    poppler-utils
 
 # Install PHP extensions required by Laravel & PostgreSQL
 RUN docker-php-ext-install \

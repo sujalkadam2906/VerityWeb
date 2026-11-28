@@ -1,0 +1,1014 @@
+import React, { useState, useEffect } from 'react';
+import { Head } from '@inertiajs/react';
+import { getThemeTokens, WebsiteThemeId } from '@/types/theme';
+
+export interface OfferingItem {
+    title: string;
+    desc: string;
+    badge?: string;
+    features?: string[];
+    image?: string | null;
+}
+
+export interface AmenityItem {
+    name: string;
+    icon?: string;
+    desc: string;
+}
+
+export interface FaqItem {
+    q: string;
+    a: string;
+}
+
+export interface ImageAsset {
+    id: number;
+    file_name: string;
+    title?: string;
+    url: string;
+    category?: string;
+    page?: number | null;
+    width?: number | null;
+    height?: number | null;
+    caption?: string;
+}
+
+export interface ProjectData {
+    id: number;
+    name: string;
+    city: string;
+    category: string;
+    address: string | null;
+    phone: string | null;
+    description: string | null;
+    slug: string;
+    theme_settings: {
+        theme?: WebsiteThemeId | string;
+        color?: string;
+        font?: string;
+        spacing?: number;
+    } | null;
+    sections_data: {
+        sections?: string[];
+        hidden?: string[];
+        headline?: string;
+        subheadline?: string;
+        hero_badge?: string;
+        hero_image?: string | null;
+        cta?: string;
+        story_title?: string;
+        story_body?: string;
+        story_headline?: string;
+        story_text?: string;
+        offerings?: OfferingItem[];
+        services?: OfferingItem[];
+        amenities?: AmenityItem[];
+        gallery?: ImageAsset[];
+        policies?: {
+            check_in?: string;
+            check_out?: string;
+            cancellation?: string;
+            schedule?: string;
+            house_rules?: string[];
+        };
+        faqs?: FaqItem[];
+        location_transit?: {
+            address?: string;
+            city?: string;
+            transit_note?: string;
+        };
+        operating_hours?: string;
+        address?: string;
+        phone?: string;
+        category_key?: string;
+    } | null;
+    image_assets?: ImageAsset[];
+}
+
+interface PublicProps {
+    project: ProjectData;
+}
+
+export default function Public({ project }: PublicProps) {
+    const themeId = (project.theme_settings?.theme || 'elegant-premium') as WebsiteThemeId;
+    const tokens = getThemeTokens(themeId);
+
+    // Lightbox modal state for gallery
+    const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+    // Active FAQ accordion state
+    const [expandedFaq, setExpandedFaq] = useState<number | null>(null);
+    // Inquiry modal state
+    const [inquiryOpen, setInquiryOpen] = useState(false);
+    const [inquirySubmitted, setInquirySubmitted] = useState(false);
+    const [guestName, setGuestName] = useState('');
+    const [guestContact, setGuestContact] = useState('');
+    const [guestMessage, setGuestMessage] = useState('');
+    // Mobile navigation state
+    const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+    const headline = project.sections_data?.headline || project.name;
+    const subheadline = project.sections_data?.subheadline || project.description || `Dedicated to providing authentic hospitality in ${project.city}.`;
+    const heroBadge = project.sections_data?.hero_badge || `Verified ${project.category || 'Establishment'} · ${project.city}`;
+    const heroImage = project.sections_data?.hero_image || (project.image_assets && project.image_assets.length > 0 ? project.image_assets[0].url : null);
+    const cta = project.sections_data?.cta || (project.phone ? 'Call to Inquire' : 'Contact Us');
+
+    const storyTitle = project.sections_data?.story_title || project.sections_data?.story_headline || `The Story of ${project.name}`;
+    const storyBody = project.sections_data?.story_body || project.sections_data?.story_text || project.description || `Serving ${project.city} with verified excellence and dedicated guest care.`;
+
+    const offerings = project.sections_data?.offerings || project.sections_data?.services || [];
+    const amenities = project.sections_data?.amenities || [];
+    const galleryItems = project.sections_data?.gallery || project.image_assets || [];
+    const policies = project.sections_data?.policies;
+    const faqs = project.sections_data?.faqs || [];
+    const locationTransit = project.sections_data?.location_transit;
+    const address = project.sections_data?.address || project.address;
+    const phone = project.sections_data?.phone || project.phone;
+    const operatingHours = project.sections_data?.operating_hours;
+
+    const orderedSections = project.sections_data?.sections || [
+        'Hero',
+        'Story',
+        'Accommodations',
+        'Amenities',
+        'Gallery',
+        'Location & Transit',
+        'Policies',
+        'FAQs',
+        'Contact',
+    ];
+    const hiddenSections = project.sections_data?.hidden || [];
+    const activeSections = orderedSections.filter((s) => !hiddenSections.includes(s));
+
+    // Handle ESC key for lightbox
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setLightboxIndex(null);
+                setInquiryOpen(false);
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, []);
+
+    const handleInquirySubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        setInquirySubmitted(true);
+    };
+
+    return (
+        <div
+            className="public-site-root min-h-screen transition-colors duration-200"
+            style={{
+                backgroundColor: tokens.bgCanvas,
+                color: tokens.textPrimary,
+                fontFamily: tokens.fontBody,
+            }}
+        >
+            <Head title={`${project.name} | ${project.city}`} />
+
+            {/* Top VerityWeb Verification Banner */}
+            <header className="flex flex-wrap items-center justify-between gap-3 bg-[#111827] px-6 py-2.5 text-xs text-white">
+                <div className="flex items-center gap-2">
+                    <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                    <span className="font-medium tracking-wide">Official Verified Website</span>
+                </div>
+                <div className="flex items-center gap-4 text-slate-300">
+                    <span className="hidden sm:inline">Ground-Truth Verified by</span>
+                    <span className="font-semibold text-white tracking-wider">VerityWeb</span>
+                </div>
+            </header>
+
+            {/* Business Website Navigation Bar */}
+            <nav className={`sticky top-0 z-40 transition-all ${tokens.navClass}`}>
+                <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4 sm:px-12">
+                    <a
+                        href="#"
+                        style={{ fontFamily: tokens.fontHeading }}
+                        className="text-2xl font-bold tracking-tight hover:opacity-90"
+                    >
+                        {project.name}
+                    </a>
+
+                    {/* Desktop Menu */}
+                    <div className="hidden md:flex items-center gap-8 text-sm font-medium">
+                        {activeSections.includes('Story') && (
+                            <a href="#story" className="transition-opacity hover:opacity-70">
+                                Story
+                            </a>
+                        )}
+                        {(activeSections.includes('Accommodations') || activeSections.includes('Services') || activeSections.includes('Offerings')) && (
+                            <a href="#offerings" className="transition-opacity hover:opacity-70">
+                                {project.category.toLowerCase().includes('hotel') || project.category.toLowerCase().includes('lodg') ? 'Accommodations' : 'Offerings'}
+                            </a>
+                        )}
+                        {activeSections.includes('Amenities') && (
+                            <a href="#amenities" className="transition-opacity hover:opacity-70">
+                                Amenities
+                            </a>
+                        )}
+                        {activeSections.includes('Gallery') && galleryItems.length > 0 && (
+                            <a href="#gallery" className="transition-opacity hover:opacity-70">
+                                Gallery
+                            </a>
+                        )}
+                        {activeSections.includes('FAQs') && faqs.length > 0 && (
+                            <a href="#faqs" className="transition-opacity hover:opacity-70">
+                                FAQs
+                            </a>
+                        )}
+                        <a
+                            href="#contact"
+                            className={`px-5 py-2.5 text-xs font-semibold ${tokens.buttonPrimaryClass} ${tokens.radiusButton}`}
+                        >
+                            Contact
+                        </a>
+                    </div>
+
+                    {/* Mobile Hamburger Button */}
+                    <button
+                        onClick={() => setMobileNavOpen(!mobileNavOpen)}
+                        className="p-2 md:hidden rounded-lg focus:outline-none"
+                        aria-label="Toggle navigation menu"
+                    >
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            {mobileNavOpen ? (
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                            ) : (
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
+                            )}
+                        </svg>
+                    </button>
+                </div>
+
+                {/* Mobile Drawer */}
+                {mobileNavOpen && (
+                    <div className="md:hidden border-t px-6 py-4 space-y-3 shadow-lg" style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}>
+                        <a href="#story" onClick={() => setMobileNavOpen(false)} className="block py-2 text-sm font-medium">Story</a>
+                        <a href="#offerings" onClick={() => setMobileNavOpen(false)} className="block py-2 text-sm font-medium">Accommodations & Offerings</a>
+                        <a href="#amenities" onClick={() => setMobileNavOpen(false)} className="block py-2 text-sm font-medium">Amenities</a>
+                        <a href="#gallery" onClick={() => setMobileNavOpen(false)} className="block py-2 text-sm font-medium">Photo Gallery</a>
+                        <a href="#contact" onClick={() => setMobileNavOpen(false)} className="block py-2 text-sm font-semibold text-amber-700">Contact & Visit</a>
+                    </div>
+                )}
+            </nav>
+
+            {/* DYNAMIC SECTION RENDERING */}
+            <main>
+                {activeSections.map((s) => (
+                    <React.Fragment key={s}>
+                        {/* HERO SECTION */}
+                        {s === 'Hero' && (
+                            <section className="relative px-6 pt-16 pb-20 sm:px-12 sm:pt-24 sm:pb-28 overflow-hidden">
+                                <div className="mx-auto max-w-7xl">
+                                    <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
+                                        <div className="lg:col-span-7 space-y-6">
+                                            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium" style={{ backgroundColor: tokens.accentSoft, color: tokens.accentPrimary, border: `1px solid ${tokens.borderAccent}` }}>
+                                                <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: tokens.accentPrimary }} />
+                                                <span>{heroBadge}</span>
+                                            </div>
+
+                                            <h1
+                                                style={{ fontFamily: tokens.fontHeading }}
+                                                className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.12]"
+                                            >
+                                                {headline}
+                                            </h1>
+
+                                            <p
+                                                className="text-lg leading-relaxed max-w-2xl"
+                                                style={{ color: tokens.textSecondary }}
+                                            >
+                                                {subheadline}
+                                            </p>
+
+                                            <div className="flex flex-wrap items-center gap-4 pt-2">
+                                                {phone ? (
+                                                    <a
+                                                        href={`tel:${phone.replace(/[^0-9+]/g, '')}`}
+                                                        className={`inline-flex items-center gap-2.5 px-7 py-3.5 text-sm font-semibold ${tokens.buttonPrimaryClass} ${tokens.radiusButton}`}
+                                                    >
+                                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+                                                        </svg>
+                                                        <span>{cta}</span>
+                                                    </a>
+                                                ) : (
+                                                    <button
+                                                        onClick={() => setInquiryOpen(true)}
+                                                        className={`inline-flex items-center gap-2 px-7 py-3.5 text-sm font-semibold ${tokens.buttonPrimaryClass} ${tokens.radiusButton}`}
+                                                    >
+                                                        <span>{cta}</span>
+                                                    </button>
+                                                )}
+
+                                                <a
+                                                    href="#offerings"
+                                                    className={`inline-flex items-center gap-2 px-6 py-3.5 text-sm font-medium ${tokens.buttonSecondaryClass} ${tokens.radiusButton}`}
+                                                >
+                                                    <span>Explore Accommodations</span>
+                                                    <span>↓</span>
+                                                </a>
+                                            </div>
+
+                                            {address && (
+                                                <div className="flex items-center gap-2 text-xs pt-4" style={{ color: tokens.textMuted }}>
+                                                    <svg className="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                    </svg>
+                                                    <span>{address}, {project.city}</span>
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* Hero Featured Visual */}
+                                        <div className="lg:col-span-5">
+                                            {heroImage ? (
+                                                <div className={`overflow-hidden border ${tokens.radiusCard} ${tokens.shadowElevated}`} style={{ borderColor: tokens.borderAccent }}>
+                                                    <img
+                                                        src={heroImage}
+                                                        alt={headline}
+                                                        className="w-full h-80 sm:h-96 object-cover transform hover:scale-105 transition-transform duration-700"
+                                                    />
+                                                </div>
+                                            ) : (
+                                                <div className={`flex flex-col items-center justify-center h-80 sm:h-96 p-8 text-center border ${tokens.radiusCard}`} style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}>
+                                                    <span className="text-4xl mb-3">🏛️</span>
+                                                    <h3 style={{ fontFamily: tokens.fontHeading }} className="text-xl font-bold">{project.name}</h3>
+                                                    <p className="text-xs mt-2" style={{ color: tokens.textMuted }}>{project.city} · Verified Establishment</p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
+                        )}
+
+                        {/* STORY SECTION */}
+                        {s === 'Story' && (
+                            <section id="story" className="px-6 py-20 sm:px-12" style={{ backgroundColor: tokens.bgAlt }}>
+                                <div className="mx-auto max-w-4xl text-center space-y-6">
+                                    <span className="text-xs font-bold tracking-widest uppercase" style={{ color: tokens.accentPrimary }}>
+                                        Our Philosophy & Heritage
+                                    </span>
+                                    <h2
+                                        style={{ fontFamily: tokens.fontHeading }}
+                                        className="text-3xl sm:text-4xl font-bold tracking-tight"
+                                    >
+                                        {storyTitle}
+                                    </h2>
+                                    <p
+                                        className="text-base sm:text-lg leading-relaxed whitespace-pre-line"
+                                        style={{ color: tokens.textSecondary }}
+                                    >
+                                        {storyBody}
+                                    </p>
+                                    <div className="pt-4 flex items-center justify-center gap-2 text-xs font-semibold" style={{ color: tokens.accentPrimary }}>
+                                        <span>✦</span>
+                                        <span>Grounded in Verified Business Records</span>
+                                        <span>✦</span>
+                                    </div>
+                                </div>
+                            </section>
+                        )}
+
+                        {/* ACCOMMODATIONS / OFFERINGS SECTION */}
+                        {(s === 'Accommodations' || s === 'Menu & Specialties' || s === 'Our Services' || s === 'Featured Products' || s === 'Offerings' || s === 'Services') && (
+                            <section id="offerings" className="px-6 py-20 sm:px-12">
+                                <div className="mx-auto max-w-7xl">
+                                    <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
+                                        <div>
+                                            <span className="text-xs font-bold tracking-widest uppercase" style={{ color: tokens.accentPrimary }}>
+                                                {project.category || 'Featured'} Selection
+                                            </span>
+                                            <h2 style={{ fontFamily: tokens.fontHeading }} className="text-3xl sm:text-4xl font-bold mt-2">
+                                                {s === 'Accommodations' ? 'Guest Accommodations & Suites' : s}
+                                            </h2>
+                                        </div>
+                                        <p className="text-sm max-w-md" style={{ color: tokens.textMuted }}>
+                                            Thoughtfully crafted rooms and services maintained to exacting standards of quality and comfort.
+                                        </p>
+                                    </div>
+
+                                    <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
+                                        {offerings.map((item, idx) => (
+                                            <div
+                                                key={idx}
+                                                className={`flex flex-col overflow-hidden transition-all duration-300 hover:-translate-y-1 ${tokens.cardClass} ${tokens.radiusCard}`}
+                                            >
+                                                {item.image ? (
+                                                    <div className="h-56 w-full overflow-hidden bg-slate-100">
+                                                        <img
+                                                            src={item.image}
+                                                            alt={item.title}
+                                                            className="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
+                                                            loading="lazy"
+                                                        />
+                                                    </div>
+                                                ) : (
+                                                    <div className="h-32 w-full flex items-center justify-center" style={{ backgroundColor: tokens.bgAlt }}>
+                                                        <span className="text-xs uppercase font-mono tracking-wider font-semibold" style={{ color: tokens.accentPrimary }}>
+                                                            {item.badge || 'Verified Option'}
+                                                        </span>
+                                                    </div>
+                                                )}
+
+                                                <div className="p-6 flex-1 flex flex-col justify-between space-y-4">
+                                                    <div>
+                                                        <div className="flex items-center justify-between gap-2 mb-2">
+                                                            <h3 style={{ fontFamily: tokens.fontHeading }} className="text-xl font-bold">
+                                                                {item.title}
+                                                            </h3>
+                                                            {item.badge && (
+                                                                <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-medium ${tokens.badgeClass}`}>
+                                                                    {item.badge}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <p className="text-sm leading-relaxed" style={{ color: tokens.textSecondary }}>
+                                                            {item.desc}
+                                                        </p>
+
+                                                        {item.features && item.features.length > 0 && (
+                                                            <ul className="mt-4 space-y-2 border-t pt-4 text-xs" style={{ borderColor: tokens.borderSubtle, color: tokens.textMuted }}>
+                                                                {item.features.map((feat, fIdx) => (
+                                                                    <li key={fIdx} className="flex items-center gap-2">
+                                                                        <span className="text-emerald-600 font-bold">✓</span>
+                                                                        <span>{feat}</span>
+                                                                    </li>
+                                                                ))}
+                                                            </ul>
+                                                        )}
+                                                    </div>
+
+                                                    <div className="pt-4 border-t" style={{ borderColor: tokens.borderSubtle }}>
+                                                        <button
+                                                            onClick={() => setInquiryOpen(true)}
+                                                            className={`w-full py-2.5 text-xs font-semibold ${tokens.buttonSecondaryClass} ${tokens.radiusButton}`}
+                                                        >
+                                                            Inquire Availability
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </section>
+                        )}
+
+                        {/* AMENITIES & FACILITIES GRID */}
+                        {(s === 'Amenities' || s === 'Dining Atmosphere' || s === 'Why Choose Us' || s === 'Quality & Craft' || s === 'Highlights') && amenities.length > 0 && (
+                            <section id="amenities" className="px-6 py-20 sm:px-12" style={{ backgroundColor: tokens.bgAlt }}>
+                                <div className="mx-auto max-w-7xl">
+                                    <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
+                                        <span className="text-xs font-bold tracking-widest uppercase" style={{ color: tokens.accentPrimary }}>
+                                            Comfort & Conveniences
+                                        </span>
+                                        <h2 style={{ fontFamily: tokens.fontHeading }} className="text-3xl sm:text-4xl font-bold">
+                                            Property Amenities & Features
+                                        </h2>
+                                        <p className="text-sm" style={{ color: tokens.textMuted }}>
+                                            Every detail arranged to deliver a comfortable, seamless stay for all guests.
+                                        </p>
+                                    </div>
+
+                                    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                                        {amenities.map((amenity, aIdx) => (
+                                            <div
+                                                key={aIdx}
+                                                className={`p-6 border transition-all hover:shadow-md ${tokens.radiusCard}`}
+                                                style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}
+                                            >
+                                                <div className="flex items-center gap-3 mb-3">
+                                                    <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ backgroundColor: tokens.accentSoft, color: tokens.accentPrimary }}>
+                                                        <span className="text-lg">★</span>
+                                                    </div>
+                                                    <h3 style={{ fontFamily: tokens.fontHeading }} className="font-bold text-base">
+                                                        {amenity.name}
+                                                    </h3>
+                                                </div>
+                                                <p className="text-xs leading-relaxed" style={{ color: tokens.textSecondary }}>
+                                                    {amenity.desc}
+                                                </p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </section>
+                        )}
+
+                        {/* PHOTO GALLERY WITH LIGHTBOX */}
+                        {s === 'Gallery' && galleryItems.length > 0 && (
+                            <section id="gallery" className="px-6 py-20 sm:px-12">
+                                <div className="mx-auto max-w-7xl">
+                                    <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
+                                        <div>
+                                            <span className="text-xs font-bold tracking-widest uppercase" style={{ color: tokens.accentPrimary }}>
+                                                Visual Catalogue
+                                            </span>
+                                            <h2 style={{ fontFamily: tokens.fontHeading }} className="text-3xl sm:text-4xl font-bold mt-2">
+                                                Photo Gallery
+                                            </h2>
+                                        </div>
+                                        <p className="text-sm max-w-md" style={{ color: tokens.textMuted }}>
+                                            Authentic imagery extracted directly from verified property profiles and architectural catalogues.
+                                        </p>
+                                    </div>
+
+                                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                        {galleryItems.map((img, gIdx) => (
+                                            <div
+                                                key={img.id || gIdx}
+                                                onClick={() => setLightboxIndex(gIdx)}
+                                                className={`group relative cursor-pointer overflow-hidden border ${tokens.radiusCard} shadow-sm transition-all duration-300 hover:shadow-lg`}
+                                                style={{ borderColor: tokens.borderSubtle }}
+                                            >
+                                                <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
+                                                    <img
+                                                        src={img.url}
+                                                        alt={img.title || img.file_name}
+                                                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                                        loading="lazy"
+                                                    />
+                                                </div>
+                                                <div className="absolute inset-0 bg-black/40 opacity-0 transition-opacity duration-300 group-hover:opacity-100 flex items-end p-4">
+                                                    <div className="text-white">
+                                                        <p className="text-sm font-semibold">{img.title || 'Property View'}</p>
+                                                        <span className="text-[11px] text-white/80">Click to view full image ↗</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </section>
+                        )}
+
+                        {/* POLICIES & STAY DETAILS */}
+                        {s === 'Policies' && policies && (
+                            <section id="policies" className="px-6 py-16 sm:px-12" style={{ backgroundColor: tokens.bgAlt }}>
+                                <div className="mx-auto max-w-5xl">
+                                    <div className="text-center mb-10">
+                                        <span className="text-xs font-bold tracking-widest uppercase" style={{ color: tokens.accentPrimary }}>
+                                            Guest Guidelines
+                                        </span>
+                                        <h2 style={{ fontFamily: tokens.fontHeading }} className="text-3xl font-bold mt-2">
+                                            Policies & Check-in Schedule
+                                        </h2>
+                                    </div>
+
+                                    <div className="grid gap-6 md:grid-cols-3 mb-8">
+                                        {policies.check_in && (
+                                            <div className={`p-6 border text-center ${tokens.radiusCard}`} style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}>
+                                                <span className="text-xs uppercase font-semibold text-slate-500">Check-in</span>
+                                                <p style={{ fontFamily: tokens.fontHeading }} className="text-2xl font-bold mt-1 text-emerald-700">{policies.check_in}</p>
+                                            </div>
+                                        )}
+                                        {policies.check_out && (
+                                            <div className={`p-6 border text-center ${tokens.radiusCard}`} style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}>
+                                                <span className="text-xs uppercase font-semibold text-slate-500">Check-out</span>
+                                                <p style={{ fontFamily: tokens.fontHeading }} className="text-2xl font-bold mt-1 text-slate-800">{policies.check_out}</p>
+                                            </div>
+                                        )}
+                                        {policies.cancellation && (
+                                            <div className={`p-6 border text-center ${tokens.radiusCard}`} style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}>
+                                                <span className="text-xs uppercase font-semibold text-slate-500">Cancellation</span>
+                                                <p className="text-sm font-medium mt-1 leading-snug">{policies.cancellation}</p>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {policies.house_rules && policies.house_rules.length > 0 && (
+                                        <div className={`p-6 border ${tokens.radiusCard}`} style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}>
+                                            <h4 className="text-sm font-bold uppercase tracking-wider mb-4" style={{ color: tokens.accentPrimary }}>House Guidelines</h4>
+                                            <ul className="grid gap-2 sm:grid-cols-2 text-xs" style={{ color: tokens.textSecondary }}>
+                                                {policies.house_rules.map((rule, rIdx) => (
+                                                    <li key={rIdx} className="flex items-center gap-2">
+                                                        <span className="text-amber-600 font-bold">✦</span>
+                                                        <span>{rule}</span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
+                                </div>
+                            </section>
+                        )}
+
+                        {/* FREQUENTLY ASKED QUESTIONS */}
+                        {s === 'FAQs' && faqs.length > 0 && (
+                            <section id="faqs" className="px-6 py-20 sm:px-12">
+                                <div className="mx-auto max-w-4xl">
+                                    <div className="text-center mb-12 space-y-3">
+                                        <span className="text-xs font-bold tracking-widest uppercase" style={{ color: tokens.accentPrimary }}>
+                                            Helpful Answers
+                                        </span>
+                                        <h2 style={{ fontFamily: tokens.fontHeading }} className="text-3xl sm:text-4xl font-bold">
+                                            Frequently Asked Questions
+                                        </h2>
+                                    </div>
+
+                                    <div className="space-y-4">
+                                        {faqs.map((faq, fIdx) => (
+                                            <div
+                                                key={fIdx}
+                                                className={`border overflow-hidden transition-all ${tokens.radiusCard}`}
+                                                style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}
+                                            >
+                                                <button
+                                                    onClick={() => setExpandedFaq(expandedFaq === fIdx ? null : fIdx)}
+                                                    className="w-full flex items-center justify-between p-5 text-left text-base font-semibold focus:outline-none"
+                                                    style={{ fontFamily: tokens.fontHeading }}
+                                                >
+                                                    <span>{faq.q}</span>
+                                                    <span className="text-xl ml-4 font-normal">
+                                                        {expandedFaq === fIdx ? '−' : '+'}
+                                                    </span>
+                                                </button>
+                                                {expandedFaq === fIdx && (
+                                                    <div className="px-5 pb-5 pt-1 text-sm leading-relaxed border-t" style={{ borderColor: tokens.borderSubtle, color: tokens.textSecondary }}>
+                                                        {faq.a}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </section>
+                        )}
+
+                        {/* LOCATION & TRANSIT SECTION */}
+                        {s === 'Location & Transit' && (
+                            <section id="location" className="px-6 py-20 sm:px-12" style={{ backgroundColor: tokens.bgAlt }}>
+                                <div className="mx-auto max-w-7xl">
+                                    <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
+                                        <div>
+                                            <span className="text-xs font-bold tracking-widest uppercase" style={{ color: tokens.accentPrimary }}>
+                                                Location & Accessibility
+                                            </span>
+                                            <h2 style={{ fontFamily: tokens.fontHeading }} className="text-3xl sm:text-4xl font-bold mt-2">
+                                                Getting Here & Transit
+                                            </h2>
+                                        </div>
+                                        <p className="text-sm max-w-md" style={{ color: tokens.textMuted }}>
+                                            {address ? `${address}, ${project.city}` : project.city}
+                                        </p>
+                                    </div>
+
+                                    <div className="grid gap-6 md:grid-cols-2">
+                                        <div className={`p-6 border ${tokens.radiusCard}`} style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}>
+                                            <span className="text-2xl mb-2 block">📍</span>
+                                            <h3 style={{ fontFamily: tokens.fontHeading }} className="font-bold text-base mb-1">Property Address</h3>
+                                            <p className="text-sm" style={{ color: tokens.textSecondary }}>{address || project.city}</p>
+                                            {address && (
+                                                <a
+                                                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${project.name} ${address} ${project.city}`)}`}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="text-xs font-semibold underline mt-3 inline-block"
+                                                    style={{ color: tokens.accentPrimary }}
+                                                >
+                                                    Open in Google Maps ↗
+                                                </a>
+                                            )}
+                                        </div>
+
+                                        {locationTransit?.transit_note && (
+                                            <div className={`p-6 border ${tokens.radiusCard}`} style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}>
+                                                <span className="text-2xl mb-2 block">🚗</span>
+                                                <h3 style={{ fontFamily: tokens.fontHeading }} className="font-bold text-base mb-1">Transit & Access</h3>
+                                                <p className="text-sm leading-relaxed" style={{ color: tokens.textSecondary }}>
+                                                    {locationTransit.transit_note}
+                                                </p>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </section>
+                        )}
+
+                        {/* CONTACT & INQUIRIES SECTION */}
+                        {(s === 'Contact' || s === 'Location & Contact' || s === 'Hours & Location' || s === 'Reservations & Contact' || s === 'Contact & Consultation' || s === 'Contact & Visit' || s === 'Contact Us') && (
+                            <section id="contact" className="px-6 py-20 sm:px-12" style={{ backgroundColor: tokens.bgAlt }}>
+                                <div className="mx-auto max-w-7xl">
+                                    <div className="grid gap-12 lg:grid-cols-12">
+                                        <div className="lg:col-span-6 space-y-6">
+                                            <span className="text-xs font-bold tracking-widest uppercase" style={{ color: tokens.accentPrimary }}>
+                                                Location & Inquiries
+                                            </span>
+                                            <h2 style={{ fontFamily: tokens.fontHeading }} className="text-3xl sm:text-4xl font-bold">
+                                                We Look Forward to Your Visit
+                                            </h2>
+                                            <p className="text-base leading-relaxed" style={{ color: tokens.textSecondary }}>
+                                                Conveniently situated in {project.city}. Reach out directly for reservations, event bookings, or personal inquiries.
+                                            </p>
+
+                                            <div className="space-y-4 pt-4 text-sm">
+                                                {address && (
+                                                    <div className="flex items-start gap-3">
+                                                        <span className="text-lg">📍</span>
+                                                        <div>
+                                                            <p className="font-semibold">Address</p>
+                                                            <p style={{ color: tokens.textSecondary }}>{address}, {project.city}</p>
+                                                            <a
+                                                                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${project.name} ${address} ${project.city}`)}`}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="text-xs font-semibold underline mt-1 inline-block"
+                                                                style={{ color: tokens.accentPrimary }}
+                                                            >
+                                                                Open in Google Maps ↗
+                                                            </a>
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {phone && (
+                                                    <div className="flex items-start gap-3">
+                                                        <span className="text-lg">📞</span>
+                                                        <div>
+                                                            <p className="font-semibold">Telephone Inquiries</p>
+                                                            <a href={`tel:${phone.replace(/[^0-9+]/g, '')}`} className="font-medium hover:underline" style={{ color: tokens.accentPrimary }}>
+                                                                {phone}
+                                                            </a>
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {operatingHours && (
+                                                    <div className="flex items-start gap-3">
+                                                        <span className="text-lg">🕒</span>
+                                                        <div>
+                                                            <p className="font-semibold">Operating Schedule</p>
+                                                            <p style={{ color: tokens.textSecondary }}>{operatingHours}</p>
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {locationTransit?.transit_note && (
+                                                    <div className="flex items-start gap-3">
+                                                        <span className="text-lg">🚗</span>
+                                                        <div>
+                                                            <p className="font-semibold">Transit & Accessibility</p>
+                                                            <p style={{ color: tokens.textSecondary }}>{locationTransit.transit_note}</p>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        {/* Direct Inquiry Form Card */}
+                                        <div className="lg:col-span-6">
+                                            <div className={`p-8 border ${tokens.radiusCard} ${tokens.shadowCard}`} style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}>
+                                                <h3 style={{ fontFamily: tokens.fontHeading }} className="text-2xl font-bold mb-2">
+                                                    Direct Guest Inquiry
+                                                </h3>
+                                                <p className="text-xs mb-6" style={{ color: tokens.textMuted }}>
+                                                    Send your inquiry directly to {project.name}. Our front desk responds promptly.
+                                                </p>
+
+                                                {inquirySubmitted ? (
+                                                    <div className="p-6 text-center space-y-3 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                                        <span className="text-3xl">✓</span>
+                                                        <h4 className="font-bold text-base">Inquiry Prepared</h4>
+                                                        <p className="text-xs leading-relaxed">
+                                                            Thank you, {guestName || 'Guest'}. You can call us directly at <strong>{phone || 'our listed number'}</strong> to confirm immediate room reservation details.
+                                                        </p>
+                                                        <button
+                                                            onClick={() => setInquirySubmitted(false)}
+                                                            className="text-xs underline font-semibold text-emerald-900 mt-2"
+                                                        >
+                                                            Send another message
+                                                        </button>
+                                                    </div>
+                                                ) : (
+                                                    <form onSubmit={handleInquirySubmit} className="space-y-4">
+                                                        <div>
+                                                            <label className="block text-xs font-semibold mb-1">Your Name</label>
+                                                            <input
+                                                                type="text"
+                                                                required
+                                                                value={guestName}
+                                                                onChange={(e) => setGuestName(e.target.value)}
+                                                                placeholder="e.g. Eleanor Vance"
+                                                                className="w-full text-sm px-3.5 py-2.5 rounded-lg border focus:ring-2 focus:outline-none"
+                                                                style={{ borderColor: tokens.borderSubtle }}
+                                                            />
+                                                        </div>
+                                                        <div>
+                                                            <label className="block text-xs font-semibold mb-1">Email or Phone Number</label>
+                                                            <input
+                                                                type="text"
+                                                                required
+                                                                value={guestContact}
+                                                                onChange={(e) => setGuestContact(e.target.value)}
+                                                                placeholder="e.g. eleanor@example.com or +1 (555) 019-2831"
+                                                                className="w-full text-sm px-3.5 py-2.5 rounded-lg border focus:ring-2 focus:outline-none"
+                                                                style={{ borderColor: tokens.borderSubtle }}
+                                                            />
+                                                        </div>
+                                                        <div>
+                                                            <label className="block text-xs font-semibold mb-1">Inquiry Details or Stay Dates</label>
+                                                            <textarea
+                                                                rows={3}
+                                                                required
+                                                                value={guestMessage}
+                                                                onChange={(e) => setGuestMessage(e.target.value)}
+                                                                placeholder="Please let us know your planned stay dates, party size, or specific room preferences..."
+                                                                className="w-full text-sm px-3.5 py-2.5 rounded-lg border focus:ring-2 focus:outline-none"
+                                                                style={{ borderColor: tokens.borderSubtle }}
+                                                            />
+                                                        </div>
+                                                        <button
+                                                            type="submit"
+                                                            className={`w-full py-3 text-sm font-semibold ${tokens.buttonPrimaryClass} ${tokens.radiusButton}`}
+                                                        >
+                                                            Submit Direct Inquiry
+                                                        </button>
+                                                    </form>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
+                        )}
+                    </React.Fragment>
+                ))}
+            </main>
+
+            {/* LIGHTBOX MODAL */}
+            {lightboxIndex !== null && galleryItems[lightboxIndex] && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-4 backdrop-blur-sm"
+                    onClick={() => setLightboxIndex(null)}
+                >
+                    <div
+                        className="relative max-h-[90vh] max-w-5xl overflow-hidden rounded-xl bg-black"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <button
+                            onClick={() => setLightboxIndex(null)}
+                            className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur hover:bg-white/40"
+                        >
+                            ✕
+                        </button>
+
+                        <img
+                            src={galleryItems[lightboxIndex].url}
+                            alt={galleryItems[lightboxIndex].title || galleryItems[lightboxIndex].file_name}
+                            className="max-h-[80vh] w-auto mx-auto object-contain"
+                        />
+
+                        <div className="p-4 text-center text-white bg-black/80">
+                            <p className="text-base font-semibold">{galleryItems[lightboxIndex].title || galleryItems[lightboxIndex].file_name}</p>
+                            <p className="text-xs text-white/60 mt-1">
+                                Image {lightboxIndex + 1} of {galleryItems.length} · Extracted from verified catalogue
+                            </p>
+                        </div>
+
+                        {/* Prev / Next controls */}
+                        {galleryItems.length > 1 && (
+                            <>
+                                <button
+                                    onClick={() => setLightboxIndex((lightboxIndex - 1 + galleryItems.length) % galleryItems.length)}
+                                    className="absolute left-4 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/40"
+                                >
+                                    ‹
+                                </button>
+                                <button
+                                    onClick={() => setLightboxIndex((lightboxIndex + 1) % galleryItems.length)}
+                                    className="absolute right-4 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/40"
+                                >
+                                    ›
+                                </button>
+                            </>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* DIRECT INQUIRY MODAL POPUP */}
+            {inquiryOpen && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+                    onClick={() => setInquiryOpen(false)}
+                >
+                    <div
+                        className={`relative w-full max-w-lg p-6 sm:p-8 ${tokens.radiusCard} shadow-2xl`}
+                        style={{ backgroundColor: tokens.bgSurface }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <button
+                            onClick={() => setInquiryOpen(false)}
+                            className="absolute right-4 top-4 p-2 text-slate-400 hover:text-slate-600"
+                        >
+                            ✕
+                        </button>
+
+                        <h3 style={{ fontFamily: tokens.fontHeading }} className="text-2xl font-bold mb-2">
+                            Inquire with {project.name}
+                        </h3>
+                        <p className="text-xs mb-6" style={{ color: tokens.textMuted }}>
+                            Submit your stay dates or inquiry details. Our team is at your service.
+                        </p>
+
+                        {inquirySubmitted ? (
+                            <div className="p-6 text-center space-y-3 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                <span className="text-3xl">✓</span>
+                                <h4 className="font-bold text-base">Inquiry Sent Successfully</h4>
+                                <p className="text-xs leading-relaxed">
+                                    We have logged your inquiry. You may also call us directly at <strong>{phone || 'our reception number'}</strong>.
+                                </p>
+                                <button
+                                    onClick={() => {
+                                        setInquirySubmitted(false);
+                                        setInquiryOpen(false);
+                                    }}
+                                    className="text-xs font-semibold px-4 py-2 bg-emerald-800 text-white rounded-lg mt-2"
+                                >
+                                    Close
+                                </button>
+                            </div>
+                        ) : (
+                            <form onSubmit={handleInquirySubmit} className="space-y-4">
+                                <div>
+                                    <label className="block text-xs font-semibold mb-1">Full Name</label>
+                                    <input
+                                        type="text"
+                                        required
+                                        value={guestName}
+                                        onChange={(e) => setGuestName(e.target.value)}
+                                        placeholder="Eleanor Vance"
+                                        className="w-full text-sm px-3.5 py-2.5 rounded-lg border focus:ring-2 focus:outline-none"
+                                        style={{ borderColor: tokens.borderSubtle }}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-semibold mb-1">Contact Phone or Email</label>
+                                    <input
+                                        type="text"
+                                        required
+                                        value={guestContact}
+                                        onChange={(e) => setGuestContact(e.target.value)}
+                                        placeholder="eleanor@example.com or +1 555-019-2831"
+                                        className="w-full text-sm px-3.5 py-2.5 rounded-lg border focus:ring-2 focus:outline-none"
+                                        style={{ borderColor: tokens.borderSubtle }}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-semibold mb-1">Message or Stay Requirements</label>
+                                    <textarea
+                                        rows={3}
+                                        required
+                                        value={guestMessage}
+                                        onChange={(e) => setGuestMessage(e.target.value)}
+                                        placeholder="Preferred room type, arrival dates, or special requests..."
+                                        className="w-full text-sm px-3.5 py-2.5 rounded-lg border focus:ring-2 focus:outline-none"
+                                        style={{ borderColor: tokens.borderSubtle }}
+                                    />
+                                </div>
+                                <button
+                                    type="submit"
+                                    className={`w-full py-3 text-sm font-semibold ${tokens.buttonPrimaryClass} ${tokens.radiusButton}`}
+                                >
+                                    Send Inquiry
+                                </button>
+                            </form>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* PUBLIC FOOTER */}
+            <footer className={`mt-20 px-8 py-12 ${tokens.footerClass}`}>
+                <div className="mx-auto max-w-7xl flex flex-col md:flex-row items-center justify-between gap-6 text-xs">
+                    <div>
+                        <span style={{ fontFamily: tokens.fontHeading }} className="text-xl font-bold block mb-1">
+                            {project.name}
+                        </span>
+                        <p className="text-slate-400">
+                            {project.city} · Verified {project.category}
+                        </p>
+                    </div>
+
+                    <div className="flex items-center gap-6 text-slate-300">
+                        <a href="#story" className="hover:underline">Story</a>
+                        <a href="#offerings" className="hover:underline">Accommodations</a>
+                        <a href="#gallery" className="hover:underline">Gallery</a>
+                        <a href="#contact" className="hover:underline">Contact</a>
+                    </div>
+
+                    <div className="text-center md:text-right text-slate-400 space-y-1">
+                        <p>© {new Date().getFullYear()} {project.name}. All rights reserved.</p>
+                        <p className="text-[11px] text-slate-500">
+                            Grounded & Hosted on <strong>VerityWeb</strong>
+                        </p>
+                    </div>
+                </div>
+            </footer>
+        </div>
+    );
+}

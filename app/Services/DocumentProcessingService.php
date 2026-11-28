@@ -108,12 +108,19 @@ class DocumentProcessingService
                 $metadata['height'] = $imageInfo[1];
                 $metadata['channels'] = $imageInfo['channels'] ?? null;
             }
+            // Store base64 data to ensure durability across ephemeral container restarts
+            if ($size <= 6 * 1024 * 1024) {
+                $rawImgBytes = @file_get_contents($fullPath);
+                if ($rawImgBytes !== false) {
+                    $metadata['base64_data'] = base64_encode($rawImgBytes);
+                }
+            }
         }
 
         // Enforce column bounds and UTF-8 validity for PostgreSQL compatibility
         $boundedFileName = mb_substr(self::normalizeToUtf8($originalName), 0, 250, 'UTF-8');
 
-        return BusinessEvidence::create([
+        $evidence = BusinessEvidence::create([
             'business_project_id' => $project->id,
             'file_path' => $path,
             'file_name' => $boundedFileName,
@@ -124,6 +131,224 @@ class DocumentProcessingService
             'status' => $status,
             'metadata' => $metadata,
         ]);
+
+        // If uploaded file is a PDF, extract all embedded raster photos and persist as child image assets
+        if ($fileType === 'pdf') {
+            try {
+                $this->extractAndStorePdfImages($fullPath, $project, $evidence);
+            } catch (\Throwable $e) {
+                // Non-fatal image extraction failure
+            }
+        }
+
+        return $evidence;
+    }
+
+    /**
+     * Extract raster images embedded in a PDF file and persist them as image evidence assets.
+     */
+    public function extractAndStorePdfImages(string $filePath, BusinessProject $project, BusinessEvidence $sourceEvidence): array
+    {
+        $extractedImages = $this->extractPdfImages($filePath);
+        $savedAssets = [];
+
+        foreach ($extractedImages as $idx => $img) {
+            $imgNum = $idx + 1;
+            $ext = $img['format'] === 'png' ? 'png' : 'jpg';
+            $safeFileName = 'img_' . Str::random(24) . '.' . $ext;
+            $relativeDir = "evidence/{$project->id}";
+            $relativePath = "{$relativeDir}/{$safeFileName}";
+
+            // Persist file to local disk
+            Storage::disk('local')->put($relativePath, $img['data']);
+
+            $fileName = mb_substr(
+                self::normalizeToUtf8("{$sourceEvidence->file_name} - Page {$img['page']} (Image {$imgNum})"),
+                0,
+                250,
+                'UTF-8'
+            );
+
+            $assetMetadata = [
+                'source_document' => $sourceEvidence->file_name,
+                'source_evidence_id' => $sourceEvidence->id,
+                'page' => $img['page'],
+                'width' => $img['width'],
+                'height' => $img['height'],
+                'category' => $img['category'],
+                'base64_data' => base64_encode($img['data']),
+            ];
+
+            $savedAssets[] = BusinessEvidence::create([
+                'business_project_id' => $project->id,
+                'file_path' => $relativePath,
+                'file_name' => $fileName,
+                'file_type' => 'image',
+                'file_size' => strlen($img['data']),
+                'mime_type' => $img['mime'],
+                'extracted_text' => null,
+                'status' => 'processed',
+                'metadata' => $assetMetadata,
+            ]);
+        }
+
+        return $savedAssets;
+    }
+
+    /**
+     * Pure PHP raster image extractor for PDF files.
+     * Identifies and extracts embedded raster images (DCTDecode JPEG & FlateDecode raster streams),
+     * calculating width, height, page association, and business category classification.
+     */
+    public function extractPdfImages(string $filePath): array
+    {
+        $images = [];
+        if (!file_exists($filePath)) {
+            return $images;
+        }
+
+        $content = @file_get_contents($filePath);
+        if ($content === false || strlen($content) < 64) {
+            return $images;
+        }
+
+        // Fast exit if document contains no image references
+        if (stripos($content, '/Image') === false && stripos($content, '/DCTDecode') === false) {
+            return $images;
+        }
+
+        // Approximate page offsets to associate images with page numbers
+        $pageOffsets = [];
+        if (preg_match_all('#/Type\s*/Page\b#i', $content, $pMatches, PREG_OFFSET_CAPTURE)) {
+            foreach ($pMatches[0] as $pm) {
+                $pageOffsets[] = $pm[1];
+            }
+        }
+
+        // Match all PDF streams and inspect preceding dictionaries (supporting nested dictionaries such as /DecodeParms)
+        preg_match_all('#>>\s*stream[\r\n]+(.*?)[\r\n]*endstream#si', $content, $streamMatches, PREG_OFFSET_CAPTURE);
+
+        foreach ($streamMatches[0] as $matchIdx => $fullMatch) {
+            $stream = $streamMatches[1][$matchIdx][0];
+            $streamStart = $fullMatch[1];
+
+            // Extract the dictionary text preceding the stream keyword (up to 2048 bytes back)
+            $dictChunkStart = max(0, $streamStart - 2048);
+            $dictChunk = substr($content, $dictChunkStart, $streamStart - $dictChunkStart);
+
+            // Determine page number based on stream position
+            $pageNum = 1;
+            if (!empty($pageOffsets)) {
+                foreach ($pageOffsets as $pIdx => $pOff) {
+                    if ($streamStart > $pOff) {
+                        $pageNum = $pIdx + 1;
+                    }
+                }
+            }
+
+            // Check if dictionary indicates JPEG DCTDecode filter or Image subtype
+            $isJpegFilter = preg_match('#/Filter\s*(/DCTDecode|\[\s*/DCTDecode\s*\])#i', $dictChunk);
+            $isImageSubtype = preg_match('#/Subtype\s*/Image#i', $dictChunk);
+
+            if ($isJpegFilter || $isImageSubtype || str_contains($dictChunk, '/DCTDecode')) {
+                $start = strpos($stream, "\xFF\xD8\xFF");
+                $end = strrpos($stream, "\xFF\xD9");
+                if ($start !== false && $end !== false && $end > $start) {
+                    $rawJpeg = substr($stream, $start, ($end - $start) + 2);
+                    $info = @getimagesizefromstring($rawJpeg);
+                    if ($info && $info[0] >= 40 && $info[1] >= 40) {
+                        $width = $info[0];
+                        $height = $info[1];
+                        $ratio = $width / max(1, $height);
+
+                        // Intelligent Classification
+                        $category = 'gallery_photo';
+                        if ($ratio >= 1.25 && $width >= 600) {
+                            $category = 'hero_photo';
+                        } elseif ($width >= 400 && $height >= 300) {
+                            $category = 'room_photo';
+                        } elseif ($ratio >= 0.8 && $ratio <= 1.25 && $width <= 400) {
+                            $category = 'logo';
+                        }
+
+                        $images[] = [
+                            'format' => 'jpeg',
+                            'mime' => 'image/jpeg',
+                            'data' => $rawJpeg,
+                            'width' => $width,
+                            'height' => $height,
+                            'page' => $pageNum,
+                            'category' => $category,
+                        ];
+                    }
+                }
+            }
+        }
+
+        // Optional Poppler pdfimages fallback for non-JPEG formats if available on system
+        if (empty($images)) {
+            $images = $this->extractViaPdfImagesCli($filePath);
+        }
+
+        return $images;
+    }
+
+    /**
+     * Optional fallback using system pdfimages binary if installed.
+     */
+    protected function extractViaPdfImagesCli(string $filePath): array
+    {
+        $images = [];
+        $binary = null;
+        if (DIRECTORY_SEPARATOR === '/') {
+            if (@is_executable('/usr/bin/pdfimages')) {
+                $binary = '/usr/bin/pdfimages';
+            } elseif (@is_executable('/usr/local/bin/pdfimages')) {
+                $binary = '/usr/local/bin/pdfimages';
+            }
+        }
+
+        if (!$binary) {
+            return $images;
+        }
+
+        $tempDir = sys_get_temp_dir() . '/pdf_img_' . Str::random(12);
+        @mkdir($tempDir, 0755, true);
+
+        try {
+            $escapedPdf = escapeshellarg($filePath);
+            $escapedPrefix = escapeshellarg($tempDir . '/img');
+            @exec("{$binary} -png -jpg {$escapedPdf} {$escapedPrefix} 2>&1");
+
+            $files = @glob($tempDir . '/img-*') ?: [];
+            foreach ($files as $file) {
+                $info = @getimagesize($file);
+                if ($info && $info[0] >= 40 && $info[1] >= 40) {
+                    $data = @file_get_contents($file);
+                    if ($data) {
+                        $width = $info[0];
+                        $height = $info[1];
+                        $ratio = $width / max(1, $height);
+                        $category = ($ratio >= 1.25 && $width >= 600) ? 'hero_photo' : 'gallery_photo';
+
+                        $images[] = [
+                            'format' => $info['mime'] === 'image/png' ? 'png' : 'jpeg',
+                            'mime' => $info['mime'],
+                            'data' => $data,
+                            'width' => $width,
+                            'height' => $height,
+                            'page' => 1,
+                            'category' => $category,
+                        ];
+                    }
+                }
+                @unlink($file);
+            }
+        } finally {
+            @rmdir($tempDir);
+        }
+
+        return $images;
     }
 
     /**

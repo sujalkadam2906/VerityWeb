@@ -112,18 +112,28 @@ class DocumentProcessingService
         $extractedChunks = [];
 
         // Match all PDF stream objects
-        preg_match_all('#stream[\r\n]+(.*?)[\r\n]+endstream#s', $content, $streamMatches);
+        preg_match_all('#stream[\r\n]+(.*?)[\r\n]*endstream#s', $content, $streamMatches);
 
         if (!empty($streamMatches[1])) {
             foreach ($streamMatches[1] as $stream) {
+                $streamData = trim($stream);
+
+                // Check if stream is ASCII85 encoded (e.g. ReportLab or Adobe Acrobat)
+                if (str_contains($streamData, '~>') || str_starts_with($streamData, '<~')) {
+                    $decodedA85 = $this->decodeAscii85($streamData);
+                    if ($decodedA85 !== false) {
+                        $streamData = $decodedA85;
+                    }
+                }
+
                 // Try decompressing with gzuncompress
-                $decompressed = @gzuncompress($stream);
+                $decompressed = @gzuncompress($streamData);
                 if ($decompressed === false) {
                     // Try gzinflate if gzuncompress fails
-                    $decompressed = @gzinflate($stream);
+                    $decompressed = @gzinflate($streamData);
                 }
                 if ($decompressed === false) {
-                    $decompressed = $stream; // Might be uncompressed text
+                    $decompressed = $streamData; // Might be uncompressed text
                 }
 
                 $text = $this->parsePdfStreamText($decompressed);
@@ -195,5 +205,56 @@ class DocumentProcessingService
         return preg_replace_callback('/\\\\([0-7]{1,3})/', function ($matches) {
             return chr(octdec($matches[1]));
         }, $str);
+    }
+
+    /**
+     * Decode Adobe ASCII85 encoded byte string.
+     */
+    protected function decodeAscii85(string $in): string|false
+    {
+        // Strip leading <~ and trailing ~> if present
+        $in = preg_replace('/^<~/', '', $in);
+        $in = preg_replace('/~>.*$/s', '', $in);
+        // Remove whitespace
+        $in = preg_replace('/\s+/', '', $in);
+
+        $out = '';
+        $state = 0;
+        $chn = [0, 0, 0, 0, 0];
+
+        $len = strlen($in);
+        for ($i = 0; $i < $len; $i++) {
+            $ch = $in[$i];
+            if ($ch === 'z' && $state === 0) {
+                $out .= "\0\0\0\0";
+                continue;
+            }
+
+            $code = ord($ch);
+            if ($code < 33 || $code > 117) {
+                continue; // Ignore invalid chars
+            }
+
+            $chn[$state] = $code - 33;
+            $state++;
+
+            if ($state === 5) {
+                $val = $chn[0] * 52200625 + $chn[1] * 614125 + $chn[2] * 7225 + $chn[3] * 85 + $chn[4];
+                $out .= chr(($val >> 24) & 0xFF) . chr(($val >> 16) & 0xFF) . chr(($val >> 8) & 0xFF) . chr($val & 0xFF);
+                $state = 0;
+            }
+        }
+
+        if ($state > 1) {
+            for ($i = $state; $i < 5; $i++) {
+                $chn[$i] = 84; // Pad with 'u' (code 84)
+            }
+            $val = $chn[0] * 52200625 + $chn[1] * 614125 + $chn[2] * 7225 + $chn[3] * 85 + $chn[4];
+            for ($i = 0; $i < $state - 1; $i++) {
+                $out .= chr(($val >> (24 - 8 * $i)) & 0xFF);
+            }
+        }
+
+        return $out;
     }
 }

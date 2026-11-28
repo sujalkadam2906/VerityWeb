@@ -290,7 +290,7 @@ class EvidenceAndFactTest extends TestCase
         $this->assertDatabaseHas('business_facts', [
             'business_project_id' => $newProject->id,
             'fact_key' => 'identity_disambiguation',
-            'status' => 'needs_review',
+            'status' => 'conflicting',
         ]);
     }
 

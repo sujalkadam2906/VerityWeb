@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import axios from 'axios';
 import Icon from '@/Components/Icon';
+import ThemeSwitcher from '@/Components/ThemeSwitcher';
 
 interface Project {
     id: number;
@@ -74,7 +75,7 @@ export default function Editor({ project }: EditorProps) {
         ]
     );
     const [operatingHours, setOperatingHours] = useState(
-        project.sections_data?.operating_hours || 'Monday – Friday: 9:00 AM – 5:00 PM'
+        project.sections_data?.operating_hours || ''
     );
     const [address, setAddress] = useState(
         (project.sections_data as any)?.address || project.address || ''
@@ -203,31 +204,31 @@ export default function Editor({ project }: EditorProps) {
             : "'DM Serif Display', Georgia, serif";
 
     return (
-        <div className="min-h-screen bg-[#f7f8fa] font-sans text-[#172033]">
+        <div className="min-h-screen bg-app-bg font-sans text-app-primary">
             <Head title={`Website Editor - ${project.name}`} />
 
             {/* Top Editor Utility Header */}
-            <header className="flex min-h-20 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3 lg:px-8">
+            <header className="flex min-h-20 flex-wrap items-center justify-between gap-3 border-b border-app-border bg-app-surface px-5 py-3 lg:px-8">
                 <div className="flex items-center gap-3">
                     <Link
                         href={route('dashboard')}
-                        className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm hover:bg-indigo-700"
+                        className="flex h-10 w-10 items-center justify-center rounded-lg bg-app-accent text-app-accent-text shadow-sm hover:bg-app-accent-hover"
                         title="Back to websites"
                     >
                         <Icon name="shield" className="h-5 w-5" />
                     </Link>
                     <div>
-                        <div className="flex items-center gap-2 text-xs text-slate-500">
+                        <div className="flex items-center gap-2 text-xs text-app-secondary">
                             <span>My Websites</span>
-                            <Icon name="arrow" className="h-3 w-3 text-slate-400" />
-                            <span className="font-semibold text-slate-800">{project.name}</span>
+                            <Icon name="arrow" className="h-3 w-3 text-app-muted" />
+                            <span className="font-semibold text-app-primary">{project.name}</span>
                         </div>
-                        <p className="mt-0.5 text-xs text-slate-400">{saveStatus}</p>
+                        <p className="mt-0.5 text-xs text-app-muted">{saveStatus}</p>
                     </div>
                 </div>
 
                 {/* Viewport Switcher */}
-                <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1">
+                <div className="flex items-center gap-1 rounded-lg border border-app-border bg-app-elevated p-1">
                     {(['Desktop', 'Tablet', 'Mobile'] as const).map((d) => (
                         <button
                             key={d}
@@ -236,8 +237,8 @@ export default function Editor({ project }: EditorProps) {
                             aria-label={`${d} preview`}
                             className={`flex h-9 w-9 items-center justify-center rounded-md text-xs font-medium transition-colors ${
                                 device === d
-                                    ? 'bg-white text-indigo-700 shadow-sm font-semibold'
-                                    : 'text-slate-500 hover:text-slate-900'
+                                    ? 'bg-app-surface text-app-accent shadow-sm font-semibold'
+                                    : 'text-app-secondary hover:text-app-primary'
                             }`}
                         >
                             <Icon
@@ -250,24 +251,25 @@ export default function Editor({ project }: EditorProps) {
 
                 {/* Save, Preview & Publish Actions */}
                 <div className="flex items-center gap-2">
+                    <ThemeSwitcher />
                     <button
                         type="button"
                         onClick={handleSave}
-                        className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        className="inline-flex min-h-10 items-center justify-center rounded-lg border border-app-border bg-app-surface px-3.5 text-xs font-medium text-app-primary hover:bg-app-elevated transition-colors"
                     >
                         Save
                     </button>
                     <button
                         type="button"
                         onClick={() => setPreviewMode(!previewMode)}
-                        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-app-border bg-app-surface px-3.5 text-xs font-medium text-app-primary hover:bg-app-elevated transition-colors"
                     >
-                        <Icon name="eye" className="h-4 w-4 text-slate-500" />
+                        <Icon name="eye" className="h-4 w-4 text-app-secondary" />
                         {previewMode ? 'Exit preview' : 'Full preview'}
                     </button>
                     <Link
                         href={route('projects.publish', project.id)}
-                        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-indigo-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700"
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-app-accent px-4 text-xs font-semibold text-app-accent-text shadow-sm hover:bg-app-accent-hover transition-colors"
                     >
                         Publish website
                         <Icon name="external" className="h-3.5 w-3.5" />
@@ -277,8 +279,8 @@ export default function Editor({ project }: EditorProps) {
 
             {/* AI Prompt Bar */}
             <div className="mx-auto max-w-4xl px-4 pt-5 pb-3">
-                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 pl-4 shadow-sm">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center text-indigo-600">
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-app-border bg-app-surface p-2 pl-4 shadow-sm">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center text-app-accent">
                         <Icon name="spark" className="h-4 w-4" />
                     </span>
                     <input
@@ -434,7 +436,7 @@ export default function Editor({ project }: EditorProps) {
                                 </div>
                                 <span className="mx-auto flex items-center gap-1.5 rounded-md bg-white border border-slate-200 px-4 py-1 text-[11px] text-slate-600">
                                     <Icon name="shield" className="h-3 w-3 text-emerald-600" />
-                                    verityweb.example/sites/{project.slug}
+                                    {typeof window !== 'undefined' ? `${window.location.host}/sites/${project.slug}` : `verityweb.onrender.com/sites/${project.slug}`}
                                 </span>
                             </div>
 
@@ -646,11 +648,13 @@ export default function Editor({ project }: EditorProps) {
                                                         When We Are Open
                                                     </h3>
                                                     <p className="mt-2 text-sm text-stone-700 font-medium">
-                                                        {operatingHours}
+                                                        {operatingHours || 'Contact the business for operating hours'}
                                                     </p>
-                                                    <p className="mt-2 text-xs text-stone-500">
-                                                        Verified business hours
-                                                    </p>
+                                                    {operatingHours && (
+                                                        <p className="mt-2 text-xs text-stone-500">
+                                                            Owner-confirmed business schedule
+                                                        </p>
+                                                    )}
                                                 </div>
                                             )}
 

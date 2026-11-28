@@ -58,14 +58,14 @@ export default function Dashboard({ projects = [], metrics }: DashboardProps) {
             {/* Page Header */}
             <div className="mb-8 flex flex-wrap items-center justify-between gap-5">
                 <div>
-                    <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Your websites</h1>
-                    <p className="mt-2 text-sm leading-6 text-slate-600">
+                    <h1 className="text-3xl font-semibold tracking-tight text-app-primary">Your websites</h1>
+                    <p className="mt-2 text-sm leading-6 text-app-secondary">
                         Create, manage and publish your business websites.
                     </p>
                 </div>
                 <Link
                     href={route('projects.create')}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-indigo-700 focus-visible:ring-2 focus-visible:ring-indigo-500"
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-app-accent px-5 text-sm font-medium text-app-accent-text shadow-sm transition-colors hover:bg-app-accent-hover focus-visible:ring-2 focus-visible:ring-app-accent"
                 >
                     <Icon name="plus" className="h-4 w-4" />
                     Create website
@@ -73,22 +73,22 @@ export default function Dashboard({ projects = [], metrics }: DashboardProps) {
             </div>
 
             {/* Metrics Bar */}
-            <dl className="mb-9 grid grid-cols-3 border-y border-slate-200 py-5 bg-white/50 rounded-lg px-6">
+            <dl className="mb-9 grid grid-cols-3 border-y border-app-border py-5 bg-app-surface rounded-xl px-6 border shadow-xs">
                 <div>
-                    <dt className="text-sm font-medium text-slate-500">Total websites</dt>
-                    <dd className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-slate-900">
+                    <dt className="text-sm font-medium text-app-secondary">Total websites</dt>
+                    <dd className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-app-primary">
                         {metrics.total}
                     </dd>
                 </div>
-                <div className="border-l border-slate-200 pl-6 sm:pl-8">
-                    <dt className="text-sm font-medium text-slate-500">Published</dt>
-                    <dd className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-emerald-700">
+                <div className="border-l border-app-border pl-6 sm:pl-8">
+                    <dt className="text-sm font-medium text-app-secondary">Published</dt>
+                    <dd className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-app-success">
                         {metrics.published}
                     </dd>
                 </div>
-                <div className="border-l border-slate-200 pl-6 sm:pl-8">
-                    <dt className="text-sm font-medium text-slate-500">Needs review</dt>
-                    <dd className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-amber-700">
+                <div className="border-l border-app-border pl-6 sm:pl-8">
+                    <dt className="text-sm font-medium text-app-secondary">Needs review</dt>
+                    <dd className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-app-warning">
                         {metrics.needsReview}
                     </dd>
                 </div>
@@ -97,7 +97,7 @@ export default function Dashboard({ projects = [], metrics }: DashboardProps) {
             {/* Filter Tabs and Search Bar */}
             <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                 <div
-                    className="flex max-w-full gap-4 overflow-x-auto border-b border-slate-200 sm:gap-6"
+                    className="flex max-w-full gap-4 overflow-x-auto border-b border-app-border sm:gap-6"
                     role="tablist"
                     aria-label="Filter websites"
                 >
@@ -109,8 +109,8 @@ export default function Dashboard({ projects = [], metrics }: DashboardProps) {
                             onClick={() => setFilter(f)}
                             className={`min-h-11 shrink-0 border-b-2 text-sm transition-colors ${
                                 filter === f
-                                    ? 'border-indigo-600 font-semibold text-indigo-700'
-                                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                                    ? 'border-app-accent font-semibold text-app-accent'
+                                    : 'border-transparent text-app-secondary hover:text-app-primary'
                             }`}
                         >
                             {f}
@@ -118,14 +118,14 @@ export default function Dashboard({ projects = [], metrics }: DashboardProps) {
                     ))}
                 </div>
 
-                <div className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm focus-within:ring-2 focus-within:ring-indigo-500">
-                    <Icon name="search" className="h-4 w-4 text-slate-400" />
+                <div className="flex min-h-11 items-center gap-2 rounded-lg border border-app-border bg-app-surface px-3 text-sm focus-within:ring-2 focus-within:ring-app-accent">
+                    <Icon name="search" className="h-4 w-4 text-app-muted" />
                     <input
                         aria-label="Search websites"
                         placeholder="Search websites…"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
-                        className="w-44 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
+                        className="w-44 bg-transparent text-sm text-app-primary outline-none placeholder:text-app-muted"
                     />
                 </div>
             </div>
@@ -136,19 +136,19 @@ export default function Dashboard({ projects = [], metrics }: DashboardProps) {
                     {filtered.map((p) => (
                         <article
                             key={p.id}
-                            className="min-w-0 rounded-lg border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow"
+                            className="min-w-0 rounded-xl border border-app-border bg-app-surface shadow-sm transition-all hover:shadow-md"
                         >
-                            <div className="overflow-hidden rounded-t-lg border-b border-slate-200">
+                            <div className="overflow-hidden rounded-t-xl border-b border-app-border">
                                 <Thumbnail kind={p.kind} />
                             </div>
 
                             <div className="p-5">
                                 <div className="flex items-start justify-between gap-2">
                                     <div className="min-w-0">
-                                        <h2 className="truncate text-base font-semibold leading-6 tracking-tight text-slate-900">
+                                        <h2 className="truncate text-base font-semibold leading-6 tracking-tight text-app-primary">
                                             {p.name}
                                         </h2>
-                                        <p className="mt-0.5 text-xs text-slate-500">
+                                        <p className="mt-0.5 text-xs text-app-secondary">
                                             {p.category} · {p.city}
                                         </p>
                                     </div>
@@ -160,22 +160,28 @@ export default function Dashboard({ projects = [], metrics }: DashboardProps) {
                                             onClick={() =>
                                                 setActiveMenu(activeMenu === p.id ? null : p.id)
                                             }
-                                            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                                            className="flex h-9 w-9 items-center justify-center rounded-lg text-app-muted hover:bg-app-elevated hover:text-app-primary transition-colors"
                                         >
                                             <Icon name="more" className="h-4 w-4" />
                                         </button>
 
                                         {activeMenu === p.id && (
-                                            <div className="absolute right-0 top-10 z-20 w-44 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+                                            <div className="absolute right-0 top-10 z-20 w-44 rounded-xl border border-app-border bg-app-surface p-1.5 shadow-xl ring-1 ring-black/5">
+                                                <Link
+                                                    href={route('projects.edit', p.id)}
+                                                    className="flex min-h-9 w-full items-center px-3 text-left text-xs font-medium text-app-primary hover:bg-app-elevated rounded-lg transition-colors"
+                                                >
+                                                    Edit intake details
+                                                </Link>
                                                 <button
                                                     onClick={() => duplicateProject(p.id)}
-                                                    className="flex min-h-9 w-full items-center px-3 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 rounded"
+                                                    className="flex min-h-9 w-full items-center px-3 text-left text-xs font-medium text-app-primary hover:bg-app-elevated rounded-lg transition-colors"
                                                 >
                                                     Duplicate project
                                                 </button>
                                                 <button
                                                     onClick={() => deleteProject(p.id)}
-                                                    className="flex min-h-9 w-full items-center px-3 text-left text-xs font-medium text-red-600 hover:bg-red-50 rounded"
+                                                    className="flex min-h-9 w-full items-center px-3 text-left text-xs font-medium text-red-500 hover:bg-red-500/10 rounded-lg transition-colors"
                                                 >
                                                     Delete project
                                                 </button>
@@ -186,13 +192,19 @@ export default function Dashboard({ projects = [], metrics }: DashboardProps) {
 
                                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                                     <Badge status={p.status} />
-                                    <span className="text-xs text-slate-500">Updated {p.updated}</span>
+                                    <span className="text-xs text-app-muted">Updated {p.updated}</span>
                                 </div>
 
-                                <div className="mt-5 border-t border-slate-100 pt-4">
+                                <div className="mt-5 border-t border-app-border pt-4">
                                     <Link
-                                        href={route('projects.create')}
-                                        className="inline-flex min-h-10 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                                        href={
+                                            p.status === 'published' || p.status === 'ready_to_edit'
+                                                ? route('projects.editor', p.id)
+                                                : p.status === 'needs_review'
+                                                ? route('projects.review', p.id)
+                                                : route('projects.edit', p.id)
+                                        }
+                                        className="inline-flex min-h-10 w-full items-center justify-between rounded-lg border border-app-border bg-app-surface px-3 text-xs font-medium text-app-primary transition-colors hover:bg-app-elevated"
                                     >
                                         <span>
                                             {p.status === 'published'

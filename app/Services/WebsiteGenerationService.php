@@ -33,7 +33,14 @@ class WebsiteGenerationService
         // Always include services (either extracted or grounded category services)
         $eligibleSections[] = 'Services';
 
-        if (!empty($facts['operating_hours'])) {
+        // Only include Operating Hours if explicitly confirmed by owner
+        $hasConfirmedHours = BusinessFact::where('business_project_id', $project->id)
+            ->where('fact_key', 'operating_hours')
+            ->where('status', 'confirmed')
+            ->where('user_confirmed', true)
+            ->exists();
+
+        if ($hasConfirmedHours && !empty($facts['operating_hours'])) {
             $eligibleSections[] = 'Operating Hours';
         }
 
@@ -71,13 +78,26 @@ class WebsiteGenerationService
         $existingHours = $project->sections_data['operating_hours'] ?? null;
         if ($existingHours) $factsMap['operating_hours'] = $existingHours;
 
-        // Pull confirmed facts from the database
+        // Pull confirmed facts from the database (only confirmed facts with user_confirmed=true or high confidence)
         $dbFacts = BusinessFact::where('business_project_id', $project->id)
-            ->whereIn('status', ['confirmed', 'needs_review'])
+            ->where('status', 'confirmed')
             ->get();
 
         foreach ($dbFacts as $fact) {
             $factsMap[$fact->fact_key] = $fact->fact_value;
+        }
+
+        // Operating hours MUST be confirmed explicitly by owner
+        $hoursFact = BusinessFact::where('business_project_id', $project->id)
+            ->where('fact_key', 'operating_hours')
+            ->where('status', 'confirmed')
+            ->where('user_confirmed', true)
+            ->first();
+
+        if ($hoursFact) {
+            $factsMap['operating_hours'] = $hoursFact->fact_value;
+        } else {
+            unset($factsMap['operating_hours']);
         }
 
         return $factsMap;
@@ -150,8 +170,8 @@ PROMPT;
     {
         $name = $facts['name'] ?? $project->name;
         $city = $facts['city'] ?? $project->city;
-        $category = $facts['category'] ?? $project->category ?? 'Local business';
-        $desc = $facts['description'] ?? "Dedicated to serving {$city} with trusted, professional {$category} services.";
+        $category = $facts['category'] ?? $project->category ?? '';
+        $desc = $facts['description'] ?? (!empty($category) ? "Serving {$city} with professional {$category} services." : "Serving {$city} with professional services.");
 
         return [
             'sections' => $eligibleSections,
@@ -170,22 +190,26 @@ PROMPT;
     }
 
     /**
-     * Default grounded service offerings based on verified category.
+     * Grounded service offerings based on verified category or explicit services.
      */
     protected function defaultCategoryServices(string $category, string $city): array
     {
+        $catLabel = !empty($category) ? $category : 'Business';
+
         return [
             [
-                'title' => "Professional {$category} Solutions",
-                'desc' => "Comprehensive {$category} crafted for clients and customers throughout {$city}.",
+                'title' => "{$catLabel} Services",
+                'desc' => !empty($category)
+                    ? "Core {$category} services provided to clients and customers in {$city}."
+                    : "Direct business services provided to clients and customers in {$city}.",
             ],
             [
-                'title' => 'Personalized Consultations',
-                'desc' => 'Direct, transparent communication tailored to your individual requirements.',
+                'title' => 'Client Inquiries',
+                'desc' => "Direct communication and project discussions tailored to your requirements.",
             ],
             [
-                'title' => 'Community Care & Reliability',
-                'desc' => "Convenient local presence in {$city} ensuring dependable and consistent quality.",
+                'title' => 'Local Service',
+                'desc' => "Convenient local business presence serving {$city}.",
             ],
         ];
     }

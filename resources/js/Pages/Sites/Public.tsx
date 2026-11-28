@@ -28,6 +28,7 @@ interface ProjectData {
         phone?: string;
         services?: Array<{ title: string; desc: string }>;
     } | null;
+    image_assets?: Array<{ id: number; file_name: string; url: string }>;
 }
 
 interface PublicProps {
@@ -90,7 +91,7 @@ export default function Public({ project }: PublicProps) {
     const activeSections = orderedSections.filter((s) => !hiddenSections.includes(s));
 
     return (
-        <div className="min-h-screen bg-[#f8f5ed] font-sans text-[#304735]">
+        <div className="public-site-root min-h-screen bg-[#f8f5ed] font-sans text-[#304735]">
             <Head title={`${project.name} - ${project.city}`} />
 
             {/* Top VerityWeb Badge Header for Public Viewers */}
@@ -147,12 +148,24 @@ export default function Public({ project }: PublicProps) {
                             <p className="mx-auto mt-5 max-w-lg text-base leading-7 text-[#596451]">
                                 {subheadline}
                             </p>
+                            {/* Featured Studio Image if uploaded */}
+                            {project.image_assets && project.image_assets.length > 0 && (
+                                <div className="mx-auto mt-10 max-w-3xl overflow-hidden rounded-xl border border-[#9ba991]/40 shadow-sm">
+                                    <img
+                                        src={project.image_assets[0].url}
+                                        alt={project.image_assets[0].file_name || project.name}
+                                        className="h-auto max-h-96 w-full object-cover"
+                                        loading="lazy"
+                                    />
+                                </div>
+                            )}
+
                             <a
-                                href="#services"
+                                href={cta.toLowerCase().includes('call') && phone ? `tel:${phone}` : '#services'}
                                 style={{ backgroundColor: color }}
                                 className="mt-8 inline-flex min-h-12 items-center gap-3 rounded px-8 text-sm font-semibold text-white shadow-md transition-opacity hover:opacity-90"
                             >
-                                {cta} <span>↗</span>
+                                {cta}
                             </a>
                         </section>
                     )}
@@ -211,8 +224,35 @@ export default function Public({ project }: PublicProps) {
                         </section>
                     )}
 
+                    {/* Gallery Section if image assets uploaded */}
+                    {(s === 'Gallery' || s === 'Menu Gallery' || (project.image_assets && project.image_assets.length > 1 && s === 'Services')) && project.image_assets && project.image_assets.length > 1 && (
+                        <section
+                            id="gallery"
+                            className="px-6 sm:px-12"
+                            style={{ paddingTop: spacing, paddingBottom: spacing }}
+                        >
+                            <div className="mx-auto max-w-5xl">
+                                <h2 style={{ fontFamily: headingFont }} className="mb-6 text-center text-3xl">
+                                    Studio Showcase
+                                </h2>
+                                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                                    {project.image_assets.slice(1).map((img) => (
+                                        <div key={img.id} className="overflow-hidden rounded-lg border border-[#9ba991]/30 bg-white shadow-sm">
+                                            <img
+                                                src={img.url}
+                                                alt={img.file_name}
+                                                className="h-48 w-full object-cover"
+                                                loading="lazy"
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </section>
+                    )}
+
                     {/* Operating Hours Section */}
-                    {s === 'Operating Hours' && operatingHours && (
+                    {s === 'Operating Hours' && (
                         <section
                             id="hours"
                             className="px-8 text-center bg-[#f0ecdf]"
@@ -225,11 +265,13 @@ export default function Public({ project }: PublicProps) {
                                 Hours of Operation
                             </h2>
                             <p className="mt-3 text-base font-medium text-[#304735]">
-                                {operatingHours}
+                                {operatingHours || 'Contact the business for operating hours'}
                             </p>
-                            <p className="mt-1 text-xs text-[#596451]">
-                                Verified Business Schedule
-                            </p>
+                            {operatingHours && (
+                                <p className="mt-1 text-xs text-[#596451]">
+                                    Owner-Confirmed Schedule
+                                </p>
+                            )}
                         </section>
                     )}
 

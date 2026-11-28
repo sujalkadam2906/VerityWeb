@@ -1,3 +1,234 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ==========================================================================
+   VERITYWEB THREE-THEME SYSTEM DESIGN TOKENS
+   ========================================================================== */
+
+/* Theme A — Executive Light (Default) */
+:root,
+[data-theme="executive-light"] {
+    --app-bg: #F7F8FA;
+    --app-surface: #FFFFFF;
+    --app-surface-elevated: #F0F2F5;
+    --app-text-primary: #172033;
+    --app-text-secondary: #667085;
+    --app-text-muted: #94A3B8;
+    --app-accent: #4F46E5;
+    --app-accent-hover: #4338CA;
+    --app-accent-light: #EEF2FF;
+    --app-accent-text: #FFFFFF;
+    --app-border: #E5E7EB;
+    --app-border-subtle: #F1F5F9;
+    --app-success: #15803D;
+    --app-success-bg: #DCFCE7;
+    --app-warning: #B45309;
+    --app-warning-bg: #FEF3C7;
+    --app-card-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.05), 0 1px 2px -1px rgb(0 0 0 / 0.05);
+    color-scheme: light;
+}
+
+/* Theme B — Midnight Pro */
+[data-theme="midnight-pro"] {
+    --app-bg: #111318;
+    --app-surface: #191D25;
+    --app-surface-elevated: #222835;
+    --app-text-primary: #F3F4F6;
+    --app-text-secondary: #A1A1AA;
+    --app-text-muted: #71717A;
+    --app-accent: #818CF8;
+    --app-accent-hover: #6366F1;
+    --app-accent-light: rgba(129, 140, 248, 0.15);
+    --app-accent-text: #FFFFFF;
+    --app-border: #303744;
+    --app-border-subtle: #252B36;
+    --app-success: #4ADE80;
+    --app-success-bg: rgba(74, 222, 128, 0.15);
+    --app-warning: #FBBF24;
+    --app-warning-bg: rgba(251, 191, 36, 0.15);
+    --app-card-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+    color-scheme: dark;
+}
+
+/* Theme C — Ivory Prestige */
+[data-theme="ivory-prestige"] {
+    --app-bg: #F5F2EB;
+    --app-surface: #FFFEFA;
+    --app-surface-elevated: #EDE8DE;
+    --app-text-primary: #29251F;
+    --app-text-secondary: #756D61;
+    --app-text-muted: #A8A196;
+    --app-accent: #967343;
+    --app-accent-hover: #7D5F34;
+    --app-accent-light: #F4EFE6;
+    --app-accent-text: #FFFFFF;
+    --app-border: #DED7CA;
+    --app-border-subtle: #E8E2D6;
+    --app-success: #347653;
+    --app-success-bg: #E3EDE6;
+    --app-warning: #A66B24;
+    --app-warning-bg: #FDF3E7;
+    --app-card-shadow: 0 1px 3px 0 rgb(41 37 31 / 0.06), 0 1px 2px -1px rgb(41 37 31 / 0.04);
+    color-scheme: light;
+}
+
+/* Base Body Styles */
+body {
+    background-color: var(--app-bg);
+    color: var(--app-text-primary);
+}
+
+/* Smooth Theme Transitions */
+html[data-theme] body,
+html[data-theme] aside,
+html[data-theme] header,
+html[data-theme] nav,
+html[data-theme] main,
+html[data-theme] .theme-surface,
+html[data-theme] .theme-card {
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-theme] body,
+    html[data-theme] aside,
+    html[data-theme] header,
+    html[data-theme] nav,
+    html[data-theme] main,
+    html[data-theme] .theme-surface,
+    html[data-theme] .theme-card {
+        transition: none !important;
+    }
+}
+
+/* ==========================================================================
+   LEGACY / NESTED ELEMENT ADAPTATION RULES
+   (Guarantees complete coverage across modals, dropdowns, inputs, forms)
+   ========================================================================== */
+
+/* MIDNIGHT PRO ADAPTATIONS */
+[data-theme="midnight-pro"]:not(.public-site-root) input:not([type="checkbox"]):not([type="radio"]),
+[data-theme="midnight-pro"]:not(.public-site-root) textarea,
+[data-theme="midnight-pro"]:not(.public-site-root) select {
+    background-color: var(--app-surface) !important;
+    color: var(--app-text-primary) !important;
+    border-color: var(--app-border) !important;
+}
+
+[data-theme="midnight-pro"]:not(.public-site-root) input::placeholder,
+[data-theme="midnight-pro"]:not(.public-site-root) textarea::placeholder {
+    color: var(--app-text-muted) !important;
+}
+
+[data-theme="midnight-pro"]:not(.public-site-root) .bg-white {
+    background-color: var(--app-surface) !important;
+}
+
+[data-theme="midnight-pro"]:not(.public-site-root) .bg-gray-100,
+[data-theme="midnight-pro"]:not(.public-site-root) .bg-gray-50,
+[data-theme="midnight-pro"]:not(.public-site-root) .bg-slate-50,
+[data-theme="midnight-pro"]:not(.public-site-root) .bg-\[\#f7f8fa\] {
+    background-color: var(--app-bg) !important;
+}
+
+[data-theme="midnight-pro"]:not(.public-site-root) .border-slate-200,
+[data-theme="midnight-pro"]:not(.public-site-root) .border-gray-200,
+[data-theme="midnight-pro"]:not(.public-site-root) .border-gray-100 {
+    border-color: var(--app-border) !important;
+}
+
+[data-theme="midnight-pro"]:not(.public-site-root) .text-slate-900,
+[data-theme="midnight-pro"]:not(.public-site-root) .text-gray-900,
+[data-theme="midnight-pro"]:not(.public-site-root) .text-gray-800,
+[data-theme="midnight-pro"]:not(.public-site-root) .text-\[\#172033\] {
+    color: var(--app-text-primary) !important;
+}
+
+[data-theme="midnight-pro"]:not(.public-site-root) .text-slate-600,
+[data-theme="midnight-pro"]:not(.public-site-root) .text-slate-500,
+[data-theme="midnight-pro"]:not(.public-site-root) .text-gray-600,
+[data-theme="midnight-pro"]:not(.public-site-root) .text-gray-500 {
+    color: var(--app-text-secondary) !important;
+}
+
+[data-theme="midnight-pro"]:not(.public-site-root) .bg-indigo-50 {
+    background-color: var(--app-accent-light) !important;
+}
+
+[data-theme="midnight-pro"]:not(.public-site-root) .text-indigo-700,
+[data-theme="midnight-pro"]:not(.public-site-root) .text-indigo-600 {
+    color: var(--app-accent) !important;
+}
+
+[data-theme="midnight-pro"]:not(.public-site-root) .bg-indigo-600 {
+    background-color: var(--app-accent) !important;
+    color: var(--app-accent-text) !important;
+}
+
+[data-theme="midnight-pro"]:not(.public-site-root) .hover\:bg-indigo-700:hover {
+    background-color: var(--app-accent-hover) !important;
+}
+
+/* IVORY PRESTIGE ADAPTATIONS */
+[data-theme="ivory-prestige"]:not(.public-site-root) input:not([type="checkbox"]):not([type="radio"]),
+[data-theme="ivory-prestige"]:not(.public-site-root) textarea,
+[data-theme="ivory-prestige"]:not(.public-site-root) select {
+    background-color: var(--app-surface) !important;
+    color: var(--app-text-primary) !important;
+    border-color: var(--app-border) !important;
+}
+
+[data-theme="ivory-prestige"]:not(.public-site-root) input::placeholder,
+[data-theme="ivory-prestige"]:not(.public-site-root) textarea::placeholder {
+    color: var(--app-text-muted) !important;
+}
+
+[data-theme="ivory-prestige"]:not(.public-site-root) .bg-white {
+    background-color: var(--app-surface) !important;
+}
+
+[data-theme="ivory-prestige"]:not(.public-site-root) .bg-gray-100,
+[data-theme="ivory-prestige"]:not(.public-site-root) .bg-gray-50,
+[data-theme="ivory-prestige"]:not(.public-site-root) .bg-slate-50,
+[data-theme="ivory-prestige"]:not(.public-site-root) .bg-\[\#f7f8fa\] {
+    background-color: var(--app-bg) !important;
+}
+
+[data-theme="ivory-prestige"]:not(.public-site-root) .border-slate-200,
+[data-theme="ivory-prestige"]:not(.public-site-root) .border-gray-200,
+[data-theme="ivory-prestige"]:not(.public-site-root) .border-gray-100 {
+    border-color: var(--app-border) !important;
+}
+
+[data-theme="ivory-prestige"]:not(.public-site-root) .text-slate-900,
+[data-theme="ivory-prestige"]:not(.public-site-root) .text-gray-900,
+[data-theme="ivory-prestige"]:not(.public-site-root) .text-gray-800,
+[data-theme="ivory-prestige"]:not(.public-site-root) .text-\[\#172033\] {
+    color: var(--app-text-primary) !important;
+}
+
+[data-theme="ivory-prestige"]:not(.public-site-root) .text-slate-600,
+[data-theme="ivory-prestige"]:not(.public-site-root) .text-slate-500,
+[data-theme="ivory-prestige"]:not(.public-site-root) .text-gray-600,
+[data-theme="ivory-prestige"]:not(.public-site-root) .text-gray-500 {
+    color: var(--app-text-secondary) !important;
+}
+
+[data-theme="ivory-prestige"]:not(.public-site-root) .bg-indigo-50 {
+    background-color: var(--app-accent-light) !important;
+}
+
+[data-theme="ivory-prestige"]:not(.public-site-root) .text-indigo-700,
+[data-theme="ivory-prestige"]:not(.public-site-root) .text-indigo-600 {
+    color: var(--app-accent) !important;
+}
+
+[data-theme="ivory-prestige"]:not(.public-site-root) .bg-indigo-600 {
+    background-color: var(--app-accent) !important;
+    color: var(--app-accent-text) !important;
+}
+
+[data-theme="ivory-prestige"]:not(.public-site-root) .hover\:bg-indigo-700:hover {
+    background-color: var(--app-accent-hover) !important;
+}

@@ -3,7 +3,21 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import Icon from '@/Components/Icon';
 
-export default function Create() {
+interface CreateProps {
+    project?: {
+        id: number;
+        name: string;
+        city: string;
+        category: string;
+        address: string;
+        phone: string;
+        description: string;
+        links: string[];
+    };
+    isEditing?: boolean;
+}
+
+export default function Create({ project, isEditing = false }: CreateProps) {
     const [step, setStep] = useState(0);
 
     const { data, setData, post, processing, errors } = useForm<{
@@ -16,13 +30,13 @@ export default function Create() {
         links: string[];
         files: File[];
     }>({
-        name: '',
-        city: '',
-        category: '',
-        address: '',
-        phone: '',
-        description: '',
-        links: ['', '', ''],
+        name: project?.name || '',
+        city: project?.city || '',
+        category: project?.category || '',
+        address: project?.address || '',
+        phone: project?.phone || '',
+        description: project?.description || '',
+        links: project?.links && project.links.length > 0 ? project.links : ['', '', ''],
         files: [],
     });
 
@@ -56,7 +70,14 @@ export default function Create() {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        post(route('projects.store'), { forceFormData: true });
+        if (isEditing && project) {
+            post(route('projects.update', project.id), {
+                forceFormData: true,
+                headers: { 'X-HTTP-Method-Override': 'PUT' },
+            });
+        } else {
+            post(route('projects.store'), { forceFormData: true });
+        }
     };
 
     const canContinue = () => {
@@ -67,9 +88,12 @@ export default function Create() {
         return true;
     };
 
+    const pageTitle = isEditing ? 'Edit business information' : 'Create website';
+    const breadcrumbLabel = isEditing ? 'Edit intake' : 'Create website';
+
     return (
-        <AppLayout title="Create website" breadcrumb="Create website">
-            <Head title="Create your website - VerityWeb" />
+        <AppLayout title={pageTitle} breadcrumb={breadcrumbLabel}>
+            <Head title={`${pageTitle} - VerityWeb`} />
 
             <div className="mx-auto max-w-3xl">
                 {/* 4-Step Progress Stepper */}
@@ -438,7 +462,7 @@ export default function Create() {
                                     disabled={processing}
                                     className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-6 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
                                 >
-                                    {processing ? 'Saving & Analyzing…' : 'Start Research & Verification'}
+                                    {processing ? 'Saving & Analyzing…' : (isEditing ? 'Save Changes & Review' : 'Start Research & Verification')}
                                     <Icon name="arrow" className="h-4 w-4" />
                                 </button>
                             )}

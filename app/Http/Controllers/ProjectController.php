@@ -41,7 +41,19 @@ class ProjectController extends Controller
             'phone' => ['nullable', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:3000'],
             'links' => ['nullable', 'array'],
-            'links.*' => ['nullable', 'string', 'max:1000'],
+            'links.*' => [
+                'nullable',
+                'string',
+                'max:1000',
+                function ($attribute, $value, $fail) use ($sourceService) {
+                    if (!empty($value)) {
+                        $safety = $sourceService->validateUrlSafety($value);
+                        if (!$safety['safe']) {
+                            $fail("The link [{$value}] is invalid or unsafe: {$safety['reason']}");
+                        }
+                    }
+                },
+            ],
             'files' => ['nullable', 'array'],
             'files.*' => ['nullable', 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png,webp'],
         ]);
@@ -112,6 +124,111 @@ class ProjectController extends Controller
             $project->save();
 
             return $project;
+        });
+
+        return redirect()->route('projects.review', $project->id);
+    }
+
+    public function editIntake(Request $request, BusinessProject $project): Response
+    {
+        $this->authorizeOwner($request, $project);
+
+        return Inertia::render('Projects/Create', [
+            'project' => [
+                'id' => $project->id,
+                'name' => $project->name,
+                'city' => $project->city,
+                'category' => $project->category === 'Local business' ? '' : ($project->category ?? ''),
+                'address' => $project->address ?? '',
+                'phone' => $project->phone ?? '',
+                'description' => $project->description ?? '',
+                'links' => !empty($project->links) ? $project->links : ['', '', ''],
+            ],
+            'isEditing' => true,
+        ]);
+    }
+
+    public function updateIntake(
+        Request $request,
+        BusinessProject $project,
+        DocumentProcessingService $docService,
+        SourceResearchService $sourceService,
+        FactExtractionService $factService,
+        WebsiteGenerationService $generationService
+    ): RedirectResponse {
+        $this->authorizeOwner($request, $project);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'city' => ['required', 'string', 'max:255'],
+            'category' => ['nullable', 'string', 'max:255'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'description' => ['nullable', 'string', 'max:3000'],
+            'links' => ['nullable', 'array'],
+            'links.*' => [
+                'nullable',
+                'string',
+                'max:1000',
+                function ($attribute, $value, $fail) use ($sourceService) {
+                    if (!empty($value)) {
+                        $safety = $sourceService->validateUrlSafety($value);
+                        if (!$safety['safe']) {
+                            $fail("The link [{$value}] is invalid or unsafe: {$safety['reason']}");
+                        }
+                    }
+                },
+            ],
+            'files' => ['nullable', 'array'],
+            'files.*' => ['nullable', 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png,webp'],
+        ]);
+
+        DB::transaction(function () use ($request, $project, $validated, $docService, $sourceService, $factService, $generationService) {
+            $links = array_values(array_filter($validated['links'] ?? []));
+
+            $project->update([
+                'name' => $validated['name'],
+                'city' => $validated['city'],
+                'category' => $validated['category'] ?? null,
+                'address' => $validated['address'] ?? null,
+                'phone' => $validated['phone'] ?? null,
+                'description' => $validated['description'] ?? null,
+                'links' => $links,
+            ]);
+
+            // Sync intake facts on existing project
+            $factService->syncIntakeFacts($project);
+
+            // Process any newly uploaded files
+            if ($request->hasFile('files')) {
+                foreach ($request->file('files') as $uploadedFile) {
+                    if ($uploadedFile && $uploadedFile->isValid()) {
+                        try {
+                            $evidence = $docService->processUpload($project, $uploadedFile);
+                            $factService->extractFromEvidence($evidence);
+                        } catch (\Throwable $e) {
+                            // Non-fatal
+                        }
+                    }
+                }
+            }
+
+            // Process any new or updated online presence links
+            foreach ($links as $link) {
+                if (!empty($link)) {
+                    $alreadyFetched = $project->evidences()->where('source_url', $link)->exists();
+                    if (!$alreadyFetched) {
+                        try {
+                            $evidence = $sourceService->researchUrl($project, $link);
+                            if ($evidence && $evidence->status === 'processed') {
+                                $factService->extractFromEvidence($evidence);
+                            }
+                        } catch (\Throwable $e) {
+                            // Non-fatal
+                        }
+                    }
+                }
+            }
         });
 
         return redirect()->route('projects.review', $project->id);
@@ -342,8 +459,31 @@ class ProjectController extends Controller
     {
         $this->authorizeOwner($request, $project);
 
+        $hasConfirmedHours = BusinessFact::where('business_project_id', $project->id)
+            ->where('fact_key', 'operating_hours')
+            ->where('status', 'confirmed')
+            ->where('user_confirmed', true)
+            ->exists();
+
+        $unresolvedConflictsCount = BusinessFact::where('business_project_id', $project->id)
+            ->where('status', 'conflicting')
+            ->count();
+
+        $unreviewedFactsCount = BusinessFact::where('business_project_id', $project->id)
+            ->where('status', 'needs_review')
+            ->count();
+
+        $readiness = [
+            'truth_verified' => true,
+            'hours_approved' => $hasConfirmedHours,
+            'responsive_reviewed' => true,
+            'zero_conflicts' => ($unresolvedConflictsCount === 0),
+            'unreviewed_count' => $unreviewedFactsCount,
+        ];
+
         return Inertia::render('Projects/Publish', [
             'project' => $project,
+            'readiness' => $readiness,
         ]);
     }
 

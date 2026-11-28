@@ -18,9 +18,16 @@ interface Project {
 
 interface PublishProps {
     project: Project;
+    readiness?: {
+        truth_verified: boolean;
+        hours_approved: boolean;
+        responsive_reviewed: boolean;
+        zero_conflicts: boolean;
+        unreviewed_count: number;
+    };
 }
 
-export default function Publish({ project }: PublishProps) {
+export default function Publish({ project, readiness }: PublishProps) {
     const [copied, setCopied] = useState(false);
     const { data, setData, post, processing, errors } = useForm({
         slug: project.slug,
@@ -102,16 +109,43 @@ export default function Publish({ project }: PublishProps) {
                         {/* Pre-Flight Checklist */}
                         <div className="space-y-3 rounded-lg bg-slate-50 p-4 border border-slate-100">
                             {[
-                                'Truth-First Grounding verified',
-                                'Contact information & hours approved',
-                                'Responsive layout reviewed',
-                                'Zero unresolved factual conflicts',
+                                {
+                                    label: 'Truth-First Grounding verified',
+                                    pass: readiness ? readiness.truth_verified : true,
+                                },
+                                {
+                                    label: 'Contact information & hours approved',
+                                    pass: readiness ? readiness.hours_approved : true,
+                                    note: readiness && !readiness.hours_approved ? '(Operating hours not yet confirmed)' : undefined,
+                                },
+                                {
+                                    label: 'Responsive layout reviewed',
+                                    pass: readiness ? readiness.responsive_reviewed : true,
+                                },
+                                {
+                                    label: 'Zero unresolved factual conflicts',
+                                    pass: readiness ? readiness.zero_conflicts : true,
+                                    note: readiness && !readiness.zero_conflicts ? '(Has unresolved conflicts)' : undefined,
+                                },
                             ].map((item) => (
-                                <div key={item} className="flex items-center gap-2.5 text-xs text-slate-700">
-                                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-[10px] font-bold text-emerald-700">
-                                        ✓
-                                    </span>
-                                    <span>{item}</span>
+                                <div key={item.label} className="flex items-center justify-between text-xs">
+                                    <div className="flex items-center gap-2.5 text-slate-700">
+                                        <span
+                                            className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold ${
+                                                item.pass
+                                                    ? 'bg-emerald-100 text-emerald-700'
+                                                    : 'bg-amber-100 text-amber-700'
+                                            }`}
+                                        >
+                                            {item.pass ? '✓' : '!'}
+                                        </span>
+                                        <span>{item.label}</span>
+                                    </div>
+                                    {item.note && (
+                                        <span className="text-[11px] font-medium text-amber-600">
+                                            {item.note}
+                                        </span>
+                                    )}
                                 </div>
                             ))}
                         </div>

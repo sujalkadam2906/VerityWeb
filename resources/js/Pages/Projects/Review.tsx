@@ -48,7 +48,7 @@ interface ReviewProps {
 
 export default function Review({ project, facts = [], evidences = [], hasConflicts = false }: ReviewProps) {
     const [tab, setTab] = useState('All facts');
-    const [selectedHours, setSelectedHours] = useState('Monday – Friday: 9:00 AM – 5:00 PM');
+    const [selectedHours, setSelectedHours] = useState('');
     const [customHours, setCustomHours] = useState('');
     const [isConfirmed, setIsConfirmed] = useState(false);
     const [resolvingFactId, setResolvingFactId] = useState<number | null>(null);
@@ -57,7 +57,7 @@ export default function Review({ project, facts = [], evidences = [], hasConflic
     // Fallback facts if none stored yet
     const displayFacts = facts.length > 0 ? facts : [
         { id: 1, type: 'identity', key: 'name', value: project.name, source: 'Owner Intake Profile', status: 'confirmed', confidence: 1.0, conflict_with_id: null, conflict_explanation: null, user_confirmed: true },
-        { id: 2, type: 'identity', key: 'category', value: project.category || 'Local business', source: 'Owner Intake Profile', status: 'confirmed', confidence: 1.0, conflict_with_id: null, conflict_explanation: null, user_confirmed: true },
+        { id: 2, type: 'identity', key: 'category', value: project.category || 'Not specified', source: project.category ? 'Owner Intake Profile' : 'Not provided', status: project.category ? 'confirmed' : 'needs_review', confidence: project.category ? 1.0 : 0.0, conflict_with_id: null, conflict_explanation: null, user_confirmed: Boolean(project.category) },
         { id: 3, type: 'location', key: 'city', value: project.address ? `${project.address}, ${project.city}` : project.city, source: project.address ? 'Address Intake' : 'City Intake', status: 'confirmed', confidence: 1.0, conflict_with_id: null, conflict_explanation: null, user_confirmed: true },
         { id: 4, type: 'contact', key: 'phone', value: project.phone || 'Not provided', source: 'Phone Intake', status: project.phone ? 'confirmed' : 'needs_review', confidence: 1.0, conflict_with_id: null, conflict_explanation: null, user_confirmed: Boolean(project.phone) },
         { id: 5, type: 'description', key: 'description', value: project.description || 'Not provided', source: 'Description Intake', status: project.description ? 'confirmed' : 'needs_review', confidence: 1.0, conflict_with_id: null, conflict_explanation: null, user_confirmed: Boolean(project.description) },
@@ -97,14 +97,16 @@ export default function Review({ project, facts = [], evidences = [], hasConflic
     const reviewFacts = displayFacts.filter((f) => f.status === 'needs_review');
 
     const handleConfirmSchedule = () => {
-        setIsConfirmed(true);
+        if (selectedHours) {
+            setIsConfirmed(true);
+        }
     };
 
     const handleProceedToGeneration = () => {
-        const finalHours = selectedHours === 'custom' ? customHours : selectedHours;
+        const finalHours = isConfirmed ? (selectedHours === 'custom' ? customHours : selectedHours) : null;
         router.post(route('projects.confirm-facts', project.id), {
             phone: project.phone,
-            operating_hours: finalHours || 'Monday – Friday: 9:00 AM – 5:00 PM',
+            operating_hours: finalHours,
         });
     };
 
@@ -450,12 +452,13 @@ export default function Review({ project, facts = [], evidences = [], hasConflic
 
                                         <div className="flex items-center justify-between pt-2">
                                             <span className="text-xs text-slate-400">
-                                                Only genuine information provided by you will be published.
+                                                Optional. Only genuine information provided by you will be published.
                                             </span>
                                             <button
                                                 type="button"
                                                 onClick={handleConfirmSchedule}
-                                                className="inline-flex min-h-10 items-center justify-center rounded-lg bg-indigo-600 px-5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700"
+                                                disabled={!selectedHours || (selectedHours === 'custom' && !customHours.trim())}
+                                                className="inline-flex min-h-10 items-center justify-center rounded-lg bg-indigo-600 px-5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
                                             >
                                                 Confirm schedule
                                             </button>

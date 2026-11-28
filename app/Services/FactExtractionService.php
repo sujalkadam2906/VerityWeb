@@ -133,11 +133,11 @@ class FactExtractionService
                 ['business_project_id' => $project->id, 'fact_key' => 'identity_disambiguation'],
                 [
                     'fact_type' => 'identity',
-                    'fact_value' => "Distinct entity from [{$similar->name}] in {$project->city}",
+                    'fact_value' => "Pending Confirmation: Is this business distinct from [{$similar->name}]?",
                     'source_label' => 'Identity Disambiguation Engine',
-                    'status' => 'needs_review',
-                    'confidence' => 0.8,
-                    'conflict_explanation' => "Another business with a similar name ('{$similar->name}') exists in {$project->city}. Please verify this is an independent business identity.",
+                    'status' => 'conflicting',
+                    'confidence' => 0.7,
+                    'conflict_explanation' => "Another business with a similar name ('{$similar->name}') exists in {$project->city}. Please confirm whether this project is a separate entity or a duplicate.",
                     'user_confirmed' => false,
                 ]
             );

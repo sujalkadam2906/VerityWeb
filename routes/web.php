@@ -16,6 +16,7 @@ Route::get('/', function () {
 
 // Public Website Route (No Auth Required)
 Route::get('/sites/{slug}', [PublicSiteController::class, 'show'])->name('sites.show');
+Route::get('/sites/{slug}/assets/{evidence}', [PublicSiteController::class, 'asset'])->name('sites.asset');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -23,6 +24,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Project Creation & Intake
     Route::get('/projects/create', [ProjectController::class, 'create'])->name('projects.create');
     Route::post('/projects', [ProjectController::class, 'store'])->name('projects.store');
+    Route::get('/projects/{project}/edit', [ProjectController::class, 'editIntake'])->name('projects.edit');
+    Route::put('/projects/{project}', [ProjectController::class, 'updateIntake'])->name('projects.update');
 
     // Review & Verification
     Route::get('/projects/{project}/review', [ProjectController::class, 'review'])->name('projects.review');

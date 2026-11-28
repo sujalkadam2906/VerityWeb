@@ -5,6 +5,7 @@
 VerityWeb is an evidence-grounded AI website builder designed for local businesses. Unlike generic AI site generators that hallucinate business details, VerityWeb operates under a non-negotiable core principle: **it must never invent business facts**.
 
 - **Live Production URL:** [https://verityweb.onrender.com](https://verityweb.onrender.com)
+- **Live Published Demo Site:** [https://verityweb.onrender.com/sites/aarohan-creative-studio-test-only](https://verityweb.onrender.com/sites/aarohan-creative-studio-test-only)
 - **GitHub Repository:** [https://github.com/sujalkadam2906/VerityWeb](https://github.com/sujalkadam2906/VerityWeb)
 
 ---
@@ -51,15 +52,18 @@ VerityWeb enforces strict boundaries on business data:
   - Visual review screen displaying confidence levels, source attribution links, and conflict badges.
   - Granular owner controls: accept facts, resolve conflicts, edit values, or reject unverified items.
 - **Grounded AI Website Generation:**
-  - Powered by Google Gemini API (`gemini-1.5-flash` or `gemini-2.5-flash`) with structured JSON schema output and strict system instructions enforcing zero-hallucination copy.
+  - Powered by Google Gemini API (`gemini-1.5-flash` or `gemini-2.5-flash`) with structured JSON schema output and strict system instructions enforcing evidence-grounded copy and eliminating unsupported claims.
   - Deterministic fallback generation: if Gemini is unavailable, unconfigured, or rate-limited, the application generates a complete, clean, professional website deterministically using verified facts.
-- **Interactive Live Editor:**
+- **Interactive Live Editor & Premium UI Themes:**
   - Live side-by-side preview and section-by-section editing (Hero, Story, Services, Menu/Products, Operating Hours, Contact/Location, Footer).
+  - Three selectable premium themes: **Emerald** (craft & organic), **Indigo** (modern digital studio), and **Slate** (refined corporate).
   - Individual section regeneration using natural language prompts while retaining grounded facts.
   - Reordering, visibility toggles, and instant updates.
-- **Public Publishing & Sharing:**
+- **Truthful Publishing & Sharing:**
+  - Dynamic readiness checklist: verifies truth status, zero unresolved conflicts, and approved hours before publishing.
   - One-click publishing to unique public slugs (`/sites/{slug}`).
   - Instant unpublishing capability.
+  - Public asset delivery endpoint (`/sites/{slug}/assets/{evidence}`) for brand photography and logos.
   - Accessible, fully responsive public layout supporting mobile, tablet, and desktop viewports.
 - **Multi-Tenant Security & Ownership:**
   - Complete user isolation: projects, evidence, and facts are strictly bound to authenticated user accounts via Eloquent ownership scopes.
@@ -71,7 +75,7 @@ VerityWeb enforces strict boundaries on business data:
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Backend Framework** | Laravel 11 / PHP 8.3 |
+| **Backend Framework** | Laravel 13 (v13.44.1) / PHP 8.3 |
 | **Frontend Architecture** | Inertia.js v2 + React 18 + TypeScript |
 | **Styling & Design** | Tailwind CSS + Headless UI + Lucide React |
 | **Database** | PostgreSQL (Supabase / local PostgreSQL / SQLite for tests) |
@@ -111,7 +115,7 @@ VerityWeb enforces strict boundaries on business data:
                      ▼                                                                             ▼
            [ Supabase PostgreSQL ]                                                       [ Google Gemini API ]
       (Users, Projects, Evidences, Facts,                                           (Structured JSON Copywriting,
-             Sessions, Cache)                                                          Zero-Hallucination Copy)
+             Sessions, Cache)                                                          Evidence-Grounded Copy)
 ```
 
 ---
@@ -245,7 +249,7 @@ The test suite covers Authentication, Security Isolation, Evidence Processing, F
 php artisan test
 ```
 
-*Expected baseline:* **61 tests passed, 223 assertions, 0 failures**.
+*Expected baseline:* **69 tests passed, 296 assertions, 0 failures** (100% pass rate).
 
 ### Running TypeScript & Frontend Verification
 

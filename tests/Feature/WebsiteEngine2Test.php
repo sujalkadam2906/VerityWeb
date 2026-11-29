@@ -431,4 +431,224 @@ class WebsiteEngine2Test extends TestCase
         $response->assertStatus(200);
         $response->assertInertia(fn ($page) => $page->component('Welcome'));
     }
+
+    /**
+     * Publish page renders properly with customer website theme and readiness checklist.
+     */
+    public function test_publish_page_renders_with_project_and_theme_settings_intact(): void
+    {
+        $user = User::factory()->create();
+        $project = BusinessProject::create([
+            'user_id' => $user->id,
+            'name' => 'Hotel Impression Lodging Deluxe',
+            'city' => 'Manali',
+            'category' => 'Hotel & Lodging',
+            'slug' => 'hotel-impression-lodging-deluxe',
+            'status' => 'ready_to_edit',
+            'is_published' => false,
+            'theme_settings' => [
+                'theme' => 'bold-contemporary',
+                'color' => '#E2B357',
+                'font' => 'Cinzel',
+            ],
+            'sections_data' => [
+                'headline' => 'Luxury Mountain Stay',
+            ],
+        ]);
+
+        $response = $this->actingAs($user)->get(route('projects.publish', $project->id));
+        $response->assertStatus(200);
+        $response->assertInertia(fn ($page) => $page
+            ->component('Projects/Publish')
+            ->where('project.id', $project->id)
+            ->where('project.theme_settings.theme', 'bold-contemporary')
+            ->where('readiness.truth_verified', true)
+        );
+    }
+
+    /**
+     * Strict decoupling: Application interface theme does not alter customer website design theme.
+     */
+    public function test_application_theme_and_customer_website_theme_are_strictly_decoupled(): void
+    {
+        $user = User::factory()->create();
+        $project = BusinessProject::create([
+            'user_id' => $user->id,
+            'name' => 'Decoupled Theme Test Project',
+            'city' => 'Zurich',
+            'slug' => 'decoupled-theme-test-project',
+            'status' => 'ready_to_edit',
+            'is_published' => true,
+            'theme_settings' => [
+                'theme' => 'warm-classic',
+                'color' => '#B45309',
+                'font' => 'Playfair Display',
+            ],
+        ]);
+
+        // Dashboard visits and project updates with application session/headers must never mutate customer website theme
+        $publishRes = $this->actingAs($user)->get(route('projects.publish', $project->id));
+        $publishRes->assertStatus(200);
+
+        $project->refresh();
+        $this->assertEquals('warm-classic', $project->theme_settings['theme']);
+        $this->assertEquals('#B45309', $project->theme_settings['color']);
+
+        // Public site endpoint serves exact customer theme_settings regardless of client state
+        $publicRes = $this->get(route('sites.show', $project->slug));
+        $publicRes->assertStatus(200);
+        $publicRes->assertInertia(fn ($page) => $page
+            ->component('Sites/Public')
+            ->where('project.theme_settings.theme', 'warm-classic')
+            ->where('project.theme_settings.color', '#B45309')
+        );
+    }
+
+    /**
+     * All 4 website design themes persist and round-trip successfully through editor and public site.
+     */
+    public function test_all_four_customer_website_themes_persist_and_roundtrip_to_public_endpoint(): void
+    {
+        $user = User::factory()->create();
+        $project = BusinessProject::create([
+            'user_id' => $user->id,
+            'name' => 'Multi Theme Showcase',
+            'city' => 'Paris',
+            'slug' => 'multi-theme-showcase',
+            'status' => 'ready_to_edit',
+            'is_published' => true,
+            'theme_settings' => ['theme' => 'elegant-premium'],
+        ]);
+
+        $themesToTest = [
+            'modern-minimal',
+            'warm-classic',
+            'bold-contemporary',
+            'elegant-premium',
+        ];
+
+        foreach ($themesToTest as $themeId) {
+            // Test updating via direct theme string in updateSections
+            $res = $this->actingAs($user)->patchJson(route('projects.update-sections', $project->id), [
+                'theme' => $themeId,
+            ]);
+            $res->assertStatus(200);
+
+            $project->refresh();
+            $this->assertEquals($themeId, $project->theme_settings['theme']);
+
+            // Verify public site receives this theme
+            $publicRes = $this->get(route('sites.show', $project->slug));
+            $publicRes->assertStatus(200);
+            $publicRes->assertInertia(fn ($page) => $page
+                ->component('Sites/Public')
+                ->where('project.theme_settings.theme', $themeId)
+            );
+        }
+    }
+
+    /**
+     * Unpublish and republish cycle preserves customer website theme settings intact.
+     */
+    public function test_unpublish_and_republish_preserves_customer_website_theme(): void
+    {
+        $user = User::factory()->create();
+        $project = BusinessProject::create([
+            'user_id' => $user->id,
+            'name' => 'Cycle Test Business',
+            'city' => 'Kyoto',
+            'slug' => 'cycle-test-business',
+            'status' => 'published',
+            'is_published' => true,
+            'theme_settings' => [
+                'theme' => 'bold-contemporary',
+                'color' => '#E2B357',
+                'font' => 'Cinzel',
+                'spacing' => 48,
+            ],
+        ]);
+
+        // Unpublish
+        $unpublishRes = $this->actingAs($user)->post(route('projects.unpublish-site', $project->id));
+        $unpublishRes->assertRedirect();
+
+        $project->refresh();
+        $this->assertFalse($project->is_published);
+        $this->assertEquals('bold-contemporary', $project->theme_settings['theme']);
+
+        // Republish with the same or updated slug
+        $republishRes = $this->actingAs($user)->post(route('projects.publish-site', $project->id), [
+            'slug' => 'cycle-test-business',
+        ]);
+        $republishRes->assertRedirect(route('projects.publish', $project->id));
+
+        $project->refresh();
+        $this->assertTrue($project->is_published);
+        $this->assertEquals('bold-contemporary', $project->theme_settings['theme']);
+        $this->assertEquals('#E2B357', $project->theme_settings['color']);
+
+        // Public site serves the published site with theme intact
+        $publicRes = $this->get(route('sites.show', $project->slug));
+        $publicRes->assertStatus(200);
+        $publicRes->assertInertia(fn ($page) => $page
+            ->component('Sites/Public')
+            ->where('project.theme_settings.theme', 'bold-contemporary')
+        );
+    }
+
+    /**
+     * Theme-only JSON auto-save preserves existing sections_data and handles validation errors cleanly.
+     */
+    public function test_theme_auto_save_preserves_existing_sections_and_handles_validation_errors(): void
+    {
+        $user = User::factory()->create();
+        $project = BusinessProject::create([
+            'user_id' => $user->id,
+            'name' => 'Preservation Test Hotel',
+            'city' => 'Shimla',
+            'slug' => 'preservation-test-hotel',
+            'status' => 'ready_to_edit',
+            'theme_settings' => [
+                'theme' => 'elegant-premium',
+                'color' => '#8B6F47',
+            ],
+            'sections_data' => [
+                'headline' => 'Confirmed Original Headline',
+                'sections' => ['Hero', 'Story', 'Contact'],
+            ],
+        ]);
+
+        // 1. Theme-only JSON auto-save (mirrors Editor.tsx handleThemeSelect via axios.patch)
+        $autoSaveRes = $this->actingAs($user)->patchJson(route('projects.update-sections', $project->id), [
+            'theme_settings' => [
+                'theme' => 'bold-contemporary',
+                'color' => '#E2B357',
+                'font' => "'Cinzel', 'DM Serif Display', Georgia, serif",
+                'spacing' => 48,
+            ],
+            'theme' => 'bold-contemporary',
+        ]);
+
+        $autoSaveRes->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'theme_settings' => [
+                    'theme' => 'bold-contemporary',
+                    'color' => '#E2B357',
+                ],
+            ]);
+
+        $project->refresh();
+        $this->assertEquals('bold-contemporary', $project->theme_settings['theme']);
+        $this->assertEquals('Confirmed Original Headline', $project->sections_data['headline']);
+
+        // 2. Invalid payload returns 422 without mutating saved state
+        $invalidRes = $this->actingAs($user)->patchJson(route('projects.update-sections', $project->id), [
+            'theme' => str_repeat('a', 51),
+        ]);
+        $invalidRes->assertStatus(422);
+
+        $project->refresh();
+        $this->assertEquals('bold-contemporary', $project->theme_settings['theme']);
+    }
 }

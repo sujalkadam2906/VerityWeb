@@ -6,21 +6,27 @@
 
         <title inertia>{{ config('app.name', 'Laravel') }}</title>
 
-        <!-- Anti-flash theme initialization -->
+        <!-- Anti-flash theme initialization (Isolated for platform dashboard vs customer published websites) -->
         <script>
             (function() {
                 try {
-                    var theme = localStorage.getItem('verityweb_theme') || 'executive-light';
-                    document.documentElement.setAttribute('data-theme', theme);
+                    var path = window.location.pathname || '';
+                    if (path.indexOf('/sites/') === 0) {
+                        // Public customer sites isolate their own website theme tokens
+                        document.documentElement.removeAttribute('data-theme');
+                    } else {
+                        var theme = localStorage.getItem('verityweb_theme') || 'executive-light';
+                        document.documentElement.setAttribute('data-theme', theme);
+                    }
                 } catch (e) {
                     document.documentElement.setAttribute('data-theme', 'executive-light');
                 }
             })();
         </script>
 
-        <!-- Fonts -->
+        <!-- Fonts: Platform (Figtree) & Website Design Themes (Cinzel, DM Serif, Inter, Outfit, Playfair, Plus Jakarta Sans) -->
         <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
+        <link href="https://fonts.bunny.net/css?family=cinzel:400,600,700|dm-serif-display:400|figtree:400,500,600|inter:400,500,600,700|outfit:400,500,600|playfair-display:400,600,700|plus-jakarta-sans:400,500,600,700&display=swap" rel="stylesheet" />
 
         <!-- Scripts -->
         @routes

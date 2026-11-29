@@ -4,6 +4,7 @@ import AppLayout from '@/Layouts/AppLayout';
 import Icon from '@/Components/Icon';
 import Badge from '@/Components/Badge';
 import Thumbnail from '@/Components/Thumbnail';
+import { getThemeTokens } from '@/types/theme';
 
 interface Project {
     id: number;
@@ -14,6 +15,12 @@ interface Project {
     is_published: boolean;
     status: string;
     kind: string;
+    theme_settings?: {
+        theme?: string;
+        color?: string;
+        font?: string;
+        spacing?: number;
+    } | null;
 }
 
 interface PublishProps {
@@ -32,6 +39,8 @@ export default function Publish({ project, readiness }: PublishProps) {
     const { data, setData, post, processing, errors } = useForm({
         slug: project.slug,
     });
+
+    const websiteThemeTokens = getThemeTokens(project.theme_settings?.theme);
 
     const handlePublish = (e: React.FormEvent) => {
         e.preventDefault();
@@ -60,21 +69,38 @@ export default function Publish({ project, readiness }: PublishProps) {
             <div className="mx-auto max-w-4xl">
                 <div className="grid gap-8 lg:grid-cols-[1.1fr_1.3fr] items-start">
                     {/* Left: Project Card & Preview */}
-                    <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                    <div className="rounded-xl border border-app-border bg-app-surface shadow-sm overflow-hidden">
                         <Thumbnail kind={project.kind || 'general'} name={project.name} large />
                         <div className="p-6">
                             <div className="flex items-center justify-between">
-                                <h2 className="text-xl font-semibold text-slate-900">{project.name}</h2>
+                                <h2 className="text-xl font-semibold text-app-primary">{project.name}</h2>
                                 <Badge status={project.is_published ? 'Published' : 'Draft'} />
                             </div>
-                            <p className="mt-1 text-xs text-slate-500">
+                            <p className="mt-1 text-xs text-app-secondary">
                                 {project.category} · {project.city}
                             </p>
+
+                            {/* Active Customer Website Design Theme */}
+                            <div className="mt-4 rounded-lg bg-app-elevated p-3 border border-app-border">
+                                <div className="text-[11px] font-semibold uppercase tracking-wider text-app-secondary">
+                                    Website Design Theme
+                                </div>
+                                <div className="mt-1.5 flex items-center gap-2 text-xs font-semibold text-app-primary">
+                                    <span
+                                        className="h-2.5 w-2.5 rounded-full ring-1 ring-app-border flex-shrink-0"
+                                        style={{ backgroundColor: websiteThemeTokens.accentPrimary }}
+                                    />
+                                    <span>{websiteThemeTokens.name}</span>
+                                    <span className="text-app-secondary font-normal truncate">
+                                        · {websiteThemeTokens.tagline}
+                                    </span>
+                                </div>
+                            </div>
 
                             <div className="mt-6 flex gap-3">
                                 <Link
                                     href={route('projects.editor', project.id)}
-                                    className="flex-1 inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                    className="flex-1 inline-flex min-h-11 items-center justify-center rounded-lg border border-app-border bg-app-surface px-4 text-xs font-semibold text-app-primary hover:bg-app-elevated transition-colors"
                                 >
                                     ← Back to editor
                                 </Link>
@@ -83,7 +109,7 @@ export default function Publish({ project, readiness }: PublishProps) {
                                         href={route('sites.show', project.slug)}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-indigo-50 px-4 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                                        className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-app-accent-light px-4 text-xs font-semibold text-app-accent hover:opacity-90 transition-opacity"
                                     >
                                         Live site
                                         <Icon name="external" className="h-3.5 w-3.5" />
@@ -94,12 +120,12 @@ export default function Publish({ project, readiness }: PublishProps) {
                     </div>
 
                     {/* Right: Publishing Checklist & Slug Settings */}
-                    <div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-6">
+                    <div className="rounded-xl border border-app-border bg-app-surface p-6 sm:p-8 shadow-sm space-y-6">
                         <div>
-                            <h3 className="text-2xl font-semibold tracking-tight text-slate-900">
+                            <h3 className="text-2xl font-semibold tracking-tight text-app-primary">
                                 {project.is_published ? 'Your website is live.' : 'Ready to publish'}
                             </h3>
-                            <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+                            <p className="mt-1 text-xs text-app-secondary leading-relaxed">
                                 {project.is_published
                                     ? 'Your public website is accessible to visitors. Any new edits in the builder remain in draft until you republish.'
                                     : 'Review your pre-flight checklist and choose your public URL address to go live.'}
@@ -107,7 +133,7 @@ export default function Publish({ project, readiness }: PublishProps) {
                         </div>
 
                         {/* Pre-Flight Checklist */}
-                        <div className="space-y-3 rounded-lg bg-slate-50 p-4 border border-slate-100">
+                        <div className="space-y-3 rounded-lg bg-app-elevated p-4 border border-app-border">
                             {[
                                 {
                                     label: 'Truth-First Grounding verified',
@@ -129,12 +155,12 @@ export default function Publish({ project, readiness }: PublishProps) {
                                 },
                             ].map((item) => (
                                 <div key={item.label} className="flex items-center justify-between text-xs">
-                                    <div className="flex items-center gap-2.5 text-slate-700">
+                                    <div className="flex items-center gap-2.5 text-app-primary">
                                         <span
                                             className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold ${
                                                 item.pass
-                                                    ? 'bg-emerald-100 text-emerald-700'
-                                                    : 'bg-amber-100 text-amber-700'
+                                                    ? 'bg-app-success-bg text-app-success'
+                                                    : 'bg-app-warning-bg text-app-warning'
                                             }`}
                                         >
                                             {item.pass ? '✓' : '!'}
@@ -142,7 +168,7 @@ export default function Publish({ project, readiness }: PublishProps) {
                                         <span>{item.label}</span>
                                     </div>
                                     {item.note && (
-                                        <span className="text-[11px] font-medium text-amber-600">
+                                        <span className="text-[11px] font-medium text-app-warning">
                                             {item.note}
                                         </span>
                                     )}
@@ -153,11 +179,11 @@ export default function Publish({ project, readiness }: PublishProps) {
                         {/* Slug Form */}
                         <form onSubmit={handlePublish} className="space-y-5">
                             <div>
-                                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                <label className="block text-xs font-semibold uppercase tracking-wider text-app-secondary">
                                     Website web address (Slug)
                                 </label>
-                                <div className="mt-2 flex items-center rounded-lg border border-slate-200 bg-white px-3 focus-within:ring-2 focus-within:ring-indigo-500">
-                                    <span className="text-xs text-slate-400 select-none">
+                                <div className="mt-2 flex items-center rounded-lg border border-app-border bg-app-elevated px-3 focus-within:ring-2 focus-within:ring-app-accent focus-within:border-transparent">
+                                    <span className="text-xs text-app-secondary select-none">
                                         {window.location.host}/sites/
                                     </span>
                                     <input
@@ -171,12 +197,12 @@ export default function Publish({ project, readiness }: PublishProps) {
                                                     .replace(/[^a-z0-9-]/g, '')
                                             )
                                         }
-                                        className="min-h-11 flex-1 border-0 bg-transparent px-1 text-xs text-slate-900 outline-none font-medium"
+                                        className="min-h-11 flex-1 border-0 bg-transparent px-1 text-xs text-app-primary outline-none font-medium focus:ring-0"
                                         required
                                     />
                                 </div>
                                 {errors.slug && (
-                                    <p className="mt-1.5 text-xs text-red-600">{errors.slug}</p>
+                                    <p className="mt-1.5 text-xs text-red-500">{errors.slug}</p>
                                 )}
                             </div>
 
@@ -187,7 +213,7 @@ export default function Publish({ project, readiness }: PublishProps) {
                                             href={route('sites.show', project.slug)}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="flex-1 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700"
+                                            className="flex-1 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-app-accent px-4 text-xs font-semibold text-app-accent-text shadow-sm hover:opacity-90 transition-opacity"
                                         >
                                             View public website
                                             <Icon name="external" className="h-3.5 w-3.5" />
@@ -196,7 +222,7 @@ export default function Publish({ project, readiness }: PublishProps) {
                                         <button
                                             type="button"
                                             onClick={handleCopy}
-                                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-app-border bg-app-surface px-4 text-xs font-medium text-app-primary hover:bg-app-elevated transition-colors"
                                         >
                                             {copied ? 'Copied!' : 'Copy link'}
                                         </button>
@@ -205,7 +231,7 @@ export default function Publish({ project, readiness }: PublishProps) {
                                     <button
                                         type="button"
                                         onClick={handleUnpublish}
-                                        className="w-full text-center text-xs text-red-600 hover:underline pt-2 font-medium"
+                                        className="w-full text-center text-xs text-red-500 hover:text-red-400 hover:underline pt-2 font-medium"
                                     >
                                         Unpublish website (Set back to draft)
                                     </button>
@@ -214,7 +240,7 @@ export default function Publish({ project, readiness }: PublishProps) {
                                 <button
                                     type="submit"
                                     disabled={processing || !data.slug.trim()}
-                                    className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
+                                    className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-app-accent px-5 text-sm font-semibold text-app-accent-text shadow-sm hover:opacity-90 disabled:opacity-50 transition-opacity"
                                 >
                                     Publish website now
                                     <Icon name="external" className="h-4 w-4" />

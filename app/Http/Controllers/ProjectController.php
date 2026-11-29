@@ -481,23 +481,40 @@ class ProjectController extends Controller
         return back()->with('success', 'Image removed.');
     }
 
-    public function updateSections(Request $request, BusinessProject $project): RedirectResponse
+    public function updateSections(Request $request, BusinessProject $project): RedirectResponse|JsonResponse
     {
         $this->authorizeOwner($request, $project);
 
         $validated = $request->validate([
             'sections_data' => ['nullable', 'array'],
             'theme_settings' => ['nullable', 'array'],
+            'theme' => ['nullable', 'string', 'max:50'],
         ]);
 
         if (isset($validated['sections_data'])) {
             $project->sections_data = $validated['sections_data'];
         }
+
+        $themeSettings = $project->theme_settings ?? [];
         if (isset($validated['theme_settings'])) {
-            $project->theme_settings = $validated['theme_settings'];
+            $themeSettings = array_merge($themeSettings, $validated['theme_settings']);
+        }
+        if (!empty($validated['theme'])) {
+            $themeSettings['theme'] = $validated['theme'];
+        }
+        if (isset($validated['theme_settings']) || !empty($validated['theme'])) {
+            $project->theme_settings = $themeSettings;
         }
 
         $project->save();
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Changes saved.',
+                'theme_settings' => $project->theme_settings,
+            ]);
+        }
 
         return back()->with('success', 'Changes saved.');
     }

@@ -70,23 +70,23 @@ export default function Thumbnail({ kind = 'general', large = false, name }: Thu
 
     return (
         <div
-            className={`relative overflow-hidden ${large ? 'h-72' : 'h-48'} bg-[#f8fafc] text-slate-800 border-b border-slate-200`}
+            className={`relative overflow-hidden ${large ? 'h-72' : 'h-48'} bg-app-elevated text-app-primary border-b border-app-border`}
         >
-            <div className="flex justify-between px-5 py-3 text-xs font-semibold text-slate-700">
+            <div className="flex justify-between px-5 py-3 text-xs font-semibold text-app-secondary">
                 <span className="truncate max-w-[200px]">{name || 'VerityWeb Business'}</span>
                 <span>Story · Services · Contact</span>
             </div>
             <div className="relative z-10 px-6 pt-3">
-                <p className="text-[10px] uppercase tracking-widest font-semibold text-indigo-600">
+                <p className="text-[10px] uppercase tracking-widest font-semibold text-app-accent">
                     Verified Business Website
                 </p>
-                <h3 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 font-sans">
+                <h3 className="mt-2 text-2xl font-bold tracking-tight text-app-primary font-sans">
                     Authentic & Grounded
                     <br />
                     Professional Presence
                 </h3>
             </div>
-            <div className="absolute -right-6 bottom-0 h-40 w-36 rotate-12 rounded-t-full bg-indigo-100/70" />
+            <div className="absolute -right-6 bottom-0 h-40 w-36 rotate-12 rounded-t-full bg-app-accent/20" />
         </div>
     );
 }

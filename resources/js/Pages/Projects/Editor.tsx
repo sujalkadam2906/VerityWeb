@@ -232,6 +232,14 @@ export default function Editor({ project, image_assets = [] }: EditorProps) {
     const [device, setDevice] = useState<'Desktop' | 'Tablet' | 'Mobile'>('Desktop');
     const [previewMode, setPreviewMode] = useState(false);
     const [saveStatus, setSaveStatus] = useState('All changes saved');
+    const [saveError, setSaveError] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
+
+    // Track unsaved content vs. theme state independently so theme auto-save never masks unsaved content edits
+    const hasUnsavedContentRef = useRef(false);
+    const hasUnsavedThemeRef = useRef(false);
+    const pendingThemeCountRef = useRef(0);
+    const themeReqSeqRef = useRef(0);
 
     // AI Generation Assistant
     const [prompt, setPrompt] = useState(`Polish headline and text for ${project.category} in ${project.city}`);
@@ -242,7 +250,11 @@ export default function Editor({ project, image_assets = [] }: EditorProps) {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [isUploading, setIsUploading] = useState(false);
 
-    const markDirty = () => setSaveStatus('Unsaved changes');
+    const markDirty = () => {
+        hasUnsavedContentRef.current = true;
+        setSaveError(false);
+        setSaveStatus('Unsaved changes');
+    };
 
     const detectCategoryKey = (cat?: string): string => {
         const c = (cat || '').toLowerCase();
@@ -253,44 +265,147 @@ export default function Editor({ project, image_assets = [] }: EditorProps) {
         return 'general';
     };
 
+    const buildSavePayload = () => ({
+        sections_data: {
+            sections,
+            hidden: hiddenSections,
+            headline,
+            subheadline,
+            hero_badge: heroBadge,
+            hero_image: heroImage,
+            cta,
+            story_title: storyTitle,
+            story_body: storyBody,
+            offerings,
+            services: offerings,
+            amenities,
+            gallery,
+            policies,
+            faqs,
+            location_transit: locationTransit,
+            operating_hours: operatingHours,
+            address,
+            phone,
+            category_key: project.sections_data?.category_key || detectCategoryKey(project.category),
+        } as any,
+        theme_settings: {
+            theme: activeTheme,
+            color,
+            font,
+            spacing,
+        } as any,
+        theme: activeTheme,
+    });
+
     const handleSave = () => {
+        if (isSaving) return;
+        setSaveError(false);
+        setIsSaving(true);
+        setSaveStatus('Saving changes...');
+
         router.patch(
             route('projects.update-sections', project.id),
-            {
-                sections_data: {
-                    sections,
-                    hidden: hiddenSections,
-                    headline,
-                    subheadline,
-                    hero_badge: heroBadge,
-                    hero_image: heroImage,
-                    cta,
-                    story_title: storyTitle,
-                    story_body: storyBody,
-                    offerings,
-                    services: offerings,
-                    amenities,
-                    gallery,
-                    policies,
-                    faqs,
-                    location_transit: locationTransit,
-                    operating_hours: operatingHours,
-                    address,
-                    phone,
-                    category_key: project.sections_data?.category_key || detectCategoryKey(project.category),
-                } as any,
-                theme_settings: {
-                    theme: activeTheme,
-                    color,
-                    font,
-                    spacing,
-                } as any,
-            },
+            buildSavePayload(),
             {
                 preserveScroll: true,
-                onSuccess: () => setSaveStatus('All changes saved'),
+                onSuccess: () => {
+                    hasUnsavedContentRef.current = false;
+                    hasUnsavedThemeRef.current = false;
+                    setIsSaving(false);
+                    setSaveError(false);
+                    setSaveStatus('All changes saved');
+                },
+                onError: () => {
+                    setIsSaving(false);
+                    setSaveError(true);
+                    setSaveStatus('Save failed — please retry');
+                },
             }
         );
+    };
+
+    const handleThemeSelect = (tId: WebsiteThemeId) => {
+        const t = WEBSITE_THEMES[tId];
+        setActiveTheme(tId);
+        setColor(t.accentPrimary);
+        setFont(t.fontHeading);
+        setSaveError(false);
+        setSaveStatus('Saving theme...');
+
+        const reqSeq = ++themeReqSeqRef.current;
+        pendingThemeCountRef.current += 1;
+        hasUnsavedThemeRef.current = true;
+
+        // Auto-save theme via axios so rapid clicks or concurrent content edits do not cancel or overwrite Inertia state
+        axios
+            .patch(route('projects.update-sections', project.id), {
+                theme_settings: {
+                    theme: tId,
+                    color: t.accentPrimary,
+                    font: t.fontHeading,
+                    spacing,
+                },
+                theme: tId,
+            })
+            .then(() => {
+                if (reqSeq === themeReqSeqRef.current) {
+                    hasUnsavedThemeRef.current = false;
+                    setSaveError(false);
+                    setSaveStatus(
+                        hasUnsavedContentRef.current
+                            ? 'Theme saved · Unsaved content edits'
+                            : 'Theme saved'
+                    );
+                }
+            })
+            .catch(() => {
+                if (reqSeq === themeReqSeqRef.current) {
+                    hasUnsavedThemeRef.current = true;
+                    setSaveError(true);
+                    setSaveStatus('Failed to save theme — will retry on Publish');
+                }
+            })
+            .finally(() => {
+                pendingThemeCountRef.current = Math.max(0, pendingThemeCountRef.current - 1);
+            });
+    };
+
+    const handleGoToPublish = () => {
+        if (isSaving) return;
+
+        const needsSave =
+            hasUnsavedContentRef.current ||
+            hasUnsavedThemeRef.current ||
+            pendingThemeCountRef.current > 0;
+
+        if (needsSave) {
+            setSaveError(false);
+            setIsSaving(true);
+            setSaveStatus('Saving changes...');
+            // Invalidate any older pending theme status updates so they cannot overwrite navigation state
+            themeReqSeqRef.current += 1;
+
+            router.patch(
+                route('projects.update-sections', project.id),
+                buildSavePayload(),
+                {
+                    preserveScroll: true,
+                    onSuccess: () => {
+                        hasUnsavedContentRef.current = false;
+                        hasUnsavedThemeRef.current = false;
+                        setIsSaving(false);
+                        router.visit(route('projects.publish', project.id));
+                    },
+                    onError: () => {
+                        setIsSaving(false);
+                        setSaveError(true);
+                        setSaveStatus('Save failed — please retry before publishing');
+                    },
+                }
+            );
+        } else {
+            router.visit(route('projects.publish', project.id));
+        }
     };
 
     // Reordering & Section Management
@@ -453,7 +568,13 @@ export default function Editor({ project, image_assets = [] }: EditorProps) {
                                 Engine 2.0
                             </span>
                         </div>
-                        <p className="text-[11px] text-slate-400">{saveStatus}</p>
+                        <p
+                            className={`text-[11px] ${
+                                saveError ? 'text-rose-400 font-medium' : 'text-slate-400'
+                            }`}
+                        >
+                            {saveStatus}
+                        </p>
                     </div>
                 </div>
 
@@ -481,9 +602,10 @@ export default function Editor({ project, image_assets = [] }: EditorProps) {
                     <button
                         type="button"
                         onClick={handleSave}
-                        className="inline-flex h-9 items-center justify-center rounded-lg bg-slate-800 px-4 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition-colors border border-slate-700"
+                        disabled={isSaving}
+                        className="inline-flex h-9 items-center justify-center rounded-lg bg-slate-800 px-4 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-50 transition-colors border border-slate-700"
                     >
-                        Save Changes
+                        {isSaving ? 'Saving...' : 'Save Changes'}
                     </button>
                     <button
                         type="button"
@@ -492,13 +614,15 @@ export default function Editor({ project, image_assets = [] }: EditorProps) {
                     >
                         <span>{previewMode ? 'Exit Full Preview' : 'Full Preview'}</span>
                     </button>
-                    <Link
-                        href={route('projects.publish', project.id)}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-bold text-white shadow-sm hover:bg-emerald-500 transition-colors"
+                    <button
+                        type="button"
+                        onClick={handleGoToPublish}
+                        disabled={isSaving}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-bold text-white shadow-sm hover:bg-emerald-500 disabled:opacity-50 transition-colors"
                     >
-                        <span>Go to Publish</span>
+                        <span>{isSaving ? 'Saving...' : 'Go to Publish'}</span>
                         <span>↗</span>
-                    </Link>
+                    </button>
                 </div>
             </header>
 
@@ -1015,11 +1139,7 @@ export default function Editor({ project, image_assets = [] }: EditorProps) {
                                             return (
                                                 <div
                                                     key={tId}
-                                                    onClick={() => {
-                                                        setActiveTheme(tId);
-                                                        setColor(t.accentPrimary);
-                                                        markDirty();
-                                                    }}
+                                                    onClick={() => handleThemeSelect(tId)}
                                                     className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
                                                         isSelected
                                                             ? 'border-amber-500 bg-slate-800 ring-2 ring-amber-500/30'

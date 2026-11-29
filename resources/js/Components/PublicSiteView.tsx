@@ -839,7 +839,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                                 onChange={(e) => setGuestName(e.target.value)}
                                                                 placeholder="e.g. Eleanor Vance"
                                                                 className="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-lg border focus:ring-2 focus:outline-none"
-                                                                style={{ borderColor: tokens.borderSubtle }}
+                                                                style={{ backgroundColor: tokens.bgElevated, color: tokens.textPrimary, borderColor: tokens.borderSubtle }}
                                                             />
                                                         </div>
                                                         <div>
@@ -851,7 +851,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                                 onChange={(e) => setGuestContact(e.target.value)}
                                                                 placeholder="e.g. eleanor@example.com or +1 (555) 019-2831"
                                                                 className="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-lg border focus:ring-2 focus:outline-none"
-                                                                style={{ borderColor: tokens.borderSubtle }}
+                                                                style={{ backgroundColor: tokens.bgElevated, color: tokens.textPrimary, borderColor: tokens.borderSubtle }}
                                                             />
                                                         </div>
                                                         <div>
@@ -863,7 +863,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                                 onChange={(e) => setGuestMessage(e.target.value)}
                                                                 placeholder="Please let us know your planned stay dates, party size, or specific room preferences..."
                                                                 className="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-lg border focus:ring-2 focus:outline-none"
-                                                                style={{ borderColor: tokens.borderSubtle }}
+                                                                style={{ backgroundColor: tokens.bgElevated, color: tokens.textPrimary, borderColor: tokens.borderSubtle }}
                                                             />
                                                         </div>
                                                         <button
@@ -993,7 +993,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                         onChange={(e) => setGuestName(e.target.value)}
                                         placeholder="Eleanor Vance"
                                         className="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-lg border focus:ring-2 focus:outline-none"
-                                        style={{ borderColor: tokens.borderSubtle }}
+                                        style={{ backgroundColor: tokens.bgElevated, color: tokens.textPrimary, borderColor: tokens.borderSubtle }}
                                     />
                                 </div>
                                 <div>
@@ -1005,7 +1005,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                         onChange={(e) => setGuestContact(e.target.value)}
                                         placeholder="eleanor@example.com or +1 555-019-2831"
                                         className="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-lg border focus:ring-2 focus:outline-none"
-                                        style={{ borderColor: tokens.borderSubtle }}
+                                        style={{ backgroundColor: tokens.bgElevated, color: tokens.textPrimary, borderColor: tokens.borderSubtle }}
                                     />
                                 </div>
                                 <div>
@@ -1017,7 +1017,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                         onChange={(e) => setGuestMessage(e.target.value)}
                                         placeholder="Preferred room type, arrival dates, or special requests..."
                                         className="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-lg border focus:ring-2 focus:outline-none"
-                                        style={{ borderColor: tokens.borderSubtle }}
+                                        style={{ backgroundColor: tokens.bgElevated, color: tokens.textPrimary, borderColor: tokens.borderSubtle }}
                                     />
                                 </div>
                                 <button

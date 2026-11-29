@@ -280,10 +280,12 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                         {step === 0 && (
                             <div className="space-y-5">
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700">
+                                    <label htmlFor="name" className="block text-sm font-medium text-slate-700">
                                         Business name <span className="text-red-500">*</span>
                                     </label>
                                     <input
+                                        id="name"
+                                        name="name"
                                         type="text"
                                         value={data.name}
                                         onChange={(e) => setData('name', e.target.value)}
@@ -298,10 +300,12 @@ export default function Create({ project, existingFiles = [], isEditing = false 
 
                                 <div className="grid gap-5 sm:grid-cols-2">
                                     <div>
-                                        <label className="block text-sm font-medium text-slate-700">
+                                        <label htmlFor="city" className="block text-sm font-medium text-slate-700">
                                             City <span className="text-red-500">*</span>
                                         </label>
                                         <input
+                                            id="city"
+                                            name="city"
                                             type="text"
                                             value={data.city}
                                             onChange={(e) => setData('city', e.target.value)}
@@ -315,10 +319,12 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                     </div>
 
                                     <div>
-                                        <label className="block text-sm font-medium text-slate-700">
+                                        <label htmlFor="category" className="block text-sm font-medium text-slate-700">
                                             Category <span className="text-xs text-slate-400 font-normal">· Optional</span>
                                         </label>
                                         <input
+                                            id="category"
+                                            name="category"
                                             type="text"
                                             value={data.category}
                                             onChange={(e) => setData('category', e.target.value)}
@@ -333,10 +339,12 @@ export default function Create({ project, existingFiles = [], isEditing = false 
 
                                 <div className="grid gap-5 sm:grid-cols-2">
                                     <div>
-                                        <label className="block text-sm font-medium text-slate-700">
+                                        <label htmlFor="phone" className="block text-sm font-medium text-slate-700">
                                             Phone number <span className="text-xs text-slate-400 font-normal">· Optional</span>
                                         </label>
                                         <input
+                                            id="phone"
+                                            name="phone"
                                             type="text"
                                             value={data.phone}
                                             onChange={(e) => setData('phone', e.target.value)}
@@ -349,10 +357,12 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                     </div>
 
                                     <div>
-                                        <label className="block text-sm font-medium text-slate-700">
+                                        <label htmlFor="address" className="block text-sm font-medium text-slate-700">
                                             Street address <span className="text-xs text-slate-400 font-normal">· Optional</span>
                                         </label>
                                         <input
+                                            id="address"
+                                            name="address"
                                             type="text"
                                             value={data.address}
                                             onChange={(e) => setData('address', e.target.value)}
@@ -366,10 +376,12 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700">
+                                    <label htmlFor="description" className="block text-sm font-medium text-slate-700">
                                         Short description <span className="text-xs text-slate-400 font-normal">· Optional</span>
                                     </label>
                                     <textarea
+                                        id="description"
+                                        name="description"
                                         value={data.description}
                                         onChange={(e) => setData('description', e.target.value)}
                                         placeholder="What makes your business special? What do you offer?"
@@ -674,9 +686,14 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                             <div className="flex items-center gap-3">
                                 {step < 3 ? (
                                     <button
+                                        key={`continue-step-${step}`}
                                         type="button"
                                         disabled={!canContinue()}
-                                        onClick={() => setStep(step + 1)}
+                                        onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            setStep((prev) => Math.min(prev + 1, 3));
+                                        }}
                                         className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-6 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                         Continue
@@ -684,6 +701,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                     </button>
                                 ) : (
                                     <button
+                                        key="submit-step-final"
                                         type="submit"
                                         disabled={processing}
                                         className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-6 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"

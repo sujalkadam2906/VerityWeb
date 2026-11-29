@@ -264,8 +264,8 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                         </span>
                     </a>
 
-                    {/* Desktop Menu: Hidden if in mobile preview, otherwise hidden on narrow screens */}
-                    <div className={`${isMobile ? 'hidden' : 'hidden md:flex'} items-center gap-6 text-sm font-medium`}>
+                    {/* Desktop Menu: Shown on large screens, collapsed to hamburger on tablet & mobile */}
+                    <div className={`${isMobile ? 'hidden' : 'hidden lg:flex'} items-center gap-6 text-sm font-medium`}>
                         {activeSections.includes('Story') && (
                             <a href="#story" className="transition-opacity hover:opacity-70">
                                 Story
@@ -309,11 +309,11 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                         </a>
                     </div>
 
-                    {/* Mobile Hamburger Button: Always visible in mobile preview mode, or md:hidden in standard mode */}
+                    {/* Mobile & Tablet Hamburger Button: Always visible in mobile preview mode or below lg screens */}
                     <button
                         type="button"
                         onClick={() => setMobileNavOpen(!mobileNavOpen)}
-                        className={`p-2 ${isMobile ? 'block' : 'md:hidden'} rounded-lg focus:outline-none transition hover:opacity-80`}
+                        className={`p-2 ${isMobile ? 'block' : 'lg:hidden'} rounded-lg focus:outline-none transition hover:opacity-80`}
                         aria-label="Toggle navigation menu"
                     >
                         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -329,20 +329,32 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                 {/* Mobile Drawer */}
                 {mobileNavOpen && (
                     <div
-                        className={`${isMobile ? 'block' : 'md:hidden'} border-t px-5 py-4 space-y-3 shadow-lg transition-all animate-in fade-in duration-150`}
+                        className={`${isMobile ? 'block' : 'lg:hidden'} border-t px-5 py-4 space-y-3 shadow-lg transition-all animate-in fade-in duration-150`}
                         style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}
                     >
                         {activeSections.includes('Story') && (
                             <a href="#story" onClick={() => setMobileNavOpen(false)} className="block py-2 text-sm font-medium hover:opacity-70">
-                                Our Story
+                                Story
                             </a>
                         )}
-                        <a href="#offerings" onClick={() => setMobileNavOpen(false)} className="block py-2 text-sm font-medium hover:opacity-70">
-                            Accommodations & Offerings
-                        </a>
+                        {(productShowcase?.categories || activeSections.includes('Product Showcase')) && (
+                            <a href="#products" onClick={() => setMobileNavOpen(false)} className="block py-2 text-sm font-medium hover:opacity-70">
+                                Specialties
+                            </a>
+                        )}
+                        {(activeSections.includes('Accommodations') || activeSections.includes('Services') || activeSections.includes('Offerings')) && !productShowcase && (
+                            <a href="#offerings" onClick={() => setMobileNavOpen(false)} className="block py-2 text-sm font-medium hover:opacity-70">
+                                {project.category.toLowerCase().includes('hotel') || project.category.toLowerCase().includes('lodg') ? 'Accommodations' : 'Offerings'}
+                            </a>
+                        )}
+                        {branches.length > 0 && (
+                            <a href="#branches" onClick={() => setMobileNavOpen(false)} className="block py-2 text-sm font-medium hover:opacity-70">
+                                Branches
+                            </a>
+                        )}
                         {activeSections.includes('Amenities') && amenities.length > 0 && (
                             <a href="#amenities" onClick={() => setMobileNavOpen(false)} className="block py-2 text-sm font-medium hover:opacity-70">
-                                Amenities & Features
+                                Amenities
                             </a>
                         )}
                         {activeSections.includes('Gallery') && galleryItems.length > 0 && (
@@ -360,7 +372,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                             onClick={() => setMobileNavOpen(false)}
                             className={`block text-center py-2.5 text-xs font-semibold ${tokens.buttonPrimaryClass} ${tokens.radiusButton}`}
                         >
-                            Contact & Inquiries
+                            Contact
                         </a>
                     </div>
                 )}
@@ -420,10 +432,16 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                 )}
 
                                                 <a
-                                                    href="#offerings"
+                                                    href={productShowcase?.categories ? '#products' : '#offerings'}
                                                     className={`inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-medium ${isMobile ? 'w-full' : ''} ${tokens.buttonSecondaryClass} ${tokens.radiusButton}`}
                                                 >
-                                                    <span>Explore Accommodations</span>
+                                                    <span>
+                                                        {productShowcase?.categories
+                                                            ? 'Explore Specialties'
+                                                            : (project.category.toLowerCase().includes('hotel') || project.category.toLowerCase().includes('lodg')
+                                                                ? 'Explore Accommodations'
+                                                                : 'Explore Offerings')}
+                                                    </span>
                                                     <span>↓</span>
                                                 </a>
                                             </div>
@@ -434,7 +452,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                                                     </svg>
-                                                    <span className="truncate">{address}, {project.city}</span>
+                                                    <span className="truncate max-w-full">{formattedAddress}</span>
                                                 </div>
                                             )}
                                         </div>
@@ -617,7 +635,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                         )}
 
                         {/* PRODUCT SHOWCASE / SPECIALTIES (For Bakery & Dining) */}
-                        {(s === 'Product Showcase' || (productShowcase && productShowcase.categories && productShowcase.categories.length > 0 && !activeSections.includes('Accommodations'))) && productShowcase?.categories && productShowcase.categories.length > 0 && (
+                        {(s === 'Product Showcase' || (s === 'Offerings' && productShowcase?.categories && productShowcase.categories.length > 0 && !activeSections.includes('Product Showcase'))) && productShowcase?.categories && productShowcase.categories.length > 0 && (
                             <section id="products" className={sectionPad}>
                                 <div className="mx-auto max-w-7xl">
                                     <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-12 space-y-2">
@@ -727,7 +745,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                         )}
 
                         {/* BRANCH LOCATIONS */}
-                        {(s === 'Branches' || (branches.length > 0 && s === 'Location & Transit')) && branches.length > 0 && (
+                        {(s === 'Branches' || (s === 'Location & Transit' && !activeSections.includes('Branches'))) && branches.length > 0 && (
                             <section id="branches" className={sectionPad} style={{ backgroundColor: tokens.bgAlt }}>
                                 <div className="mx-auto max-w-7xl">
                                     <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-12 space-y-2">

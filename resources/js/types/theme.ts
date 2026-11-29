@@ -1,4 +1,5 @@
-export type WebsiteThemeId = 'elegant-premium' | 'modern-minimal' | 'warm-classic' | 'bold-contemporary';
+export type PrimaryWebsiteThemeId = 'elegant-premium' | 'modern-minimal' | 'warm-classic' | 'bold-contemporary';
+export type WebsiteThemeId = PrimaryWebsiteThemeId | 'midnight' | 'midnight-pro';
 
 export interface ThemeTokens {
     id: WebsiteThemeId;
@@ -145,7 +146,75 @@ export const WEBSITE_THEMES: Record<WebsiteThemeId, ThemeTokens> = {
 
     'bold-contemporary': {
         id: 'bold-contemporary',
-        name: 'Obsidian Vibe',
+        name: 'Obsidian Midnight',
+        tagline: 'Cinematic Noir & Radiant Gold',
+        description: 'Immersive deep graphite canvas, layered dark surfaces, champagne gold highlights, and luminous typography. Ideal for boutique lounges, upscale nightlife, modern resorts, and design studios.',
+        fontHeading: "'Cinzel', 'DM Serif Display', Georgia, serif",
+        fontBody: "'Plus Jakarta Sans', sans-serif",
+        fontCategory: 'display',
+
+        bgCanvas: '#0F1115',
+        bgSurface: '#181B22',
+        bgElevated: '#222631',
+        bgAlt: '#14171E',
+        textPrimary: '#F8FAFC',
+        textSecondary: '#CBD5E1',
+        textMuted: '#94A3B8',
+        accentPrimary: '#E2B357',
+        accentHover: '#F0C775',
+        accentText: '#0F1115',
+        accentSoft: '#2A271B',
+        borderSubtle: '#2E3442',
+        borderAccent: '#4B5569',
+
+        radiusCard: 'rounded-xl',
+        radiusButton: 'rounded-lg',
+        shadowCard: 'shadow-[0_8px_24px_rgba(0,0,0,0.4)]',
+        shadowElevated: 'shadow-[0_16px_40px_rgba(0,0,0,0.6)]',
+        badgeClass: 'bg-[#2A271B] text-[#F3C766] border border-[#E2B357]/30 font-semibold',
+        buttonPrimaryClass: 'bg-[#E2B357] hover:bg-[#F0C775] text-[#0F1115] font-bold shadow-md tracking-wide',
+        buttonSecondaryClass: 'bg-[#181B22] hover:bg-[#222631] text-[#F8FAFC] border border-[#2E3442] font-medium',
+        cardClass: 'bg-[#181B22] border border-[#2E3442] shadow-[0_8px_24px_rgba(0,0,0,0.4)] hover:border-[#E2B357]/40 transition-all',
+        navClass: 'bg-[#0F1115]/90 backdrop-blur-md border-b border-[#2E3442]',
+        footerClass: 'bg-[#090A0D] text-slate-400 border-t border-[#1C2029]',
+    },
+    'midnight': {
+        id: 'midnight',
+        name: 'Obsidian Midnight',
+        tagline: 'Cinematic Noir & Radiant Gold',
+        description: 'Immersive deep graphite canvas, layered dark surfaces, champagne gold highlights, and luminous typography. Ideal for boutique lounges, upscale nightlife, modern resorts, and design studios.',
+        fontHeading: "'Cinzel', 'DM Serif Display', Georgia, serif",
+        fontBody: "'Plus Jakarta Sans', sans-serif",
+        fontCategory: 'display',
+
+        bgCanvas: '#0F1115',
+        bgSurface: '#181B22',
+        bgElevated: '#222631',
+        bgAlt: '#14171E',
+        textPrimary: '#F8FAFC',
+        textSecondary: '#CBD5E1',
+        textMuted: '#94A3B8',
+        accentPrimary: '#E2B357',
+        accentHover: '#F0C775',
+        accentText: '#0F1115',
+        accentSoft: '#2A271B',
+        borderSubtle: '#2E3442',
+        borderAccent: '#4B5569',
+
+        radiusCard: 'rounded-xl',
+        radiusButton: 'rounded-lg',
+        shadowCard: 'shadow-[0_8px_24px_rgba(0,0,0,0.4)]',
+        shadowElevated: 'shadow-[0_16px_40px_rgba(0,0,0,0.6)]',
+        badgeClass: 'bg-[#2A271B] text-[#F3C766] border border-[#E2B357]/30 font-semibold',
+        buttonPrimaryClass: 'bg-[#E2B357] hover:bg-[#F0C775] text-[#0F1115] font-bold shadow-md tracking-wide',
+        buttonSecondaryClass: 'bg-[#181B22] hover:bg-[#222631] text-[#F8FAFC] border border-[#2E3442] font-medium',
+        cardClass: 'bg-[#181B22] border border-[#2E3442] shadow-[0_8px_24px_rgba(0,0,0,0.4)] hover:border-[#E2B357]/40 transition-all',
+        navClass: 'bg-[#0F1115]/90 backdrop-blur-md border-b border-[#2E3442]',
+        footerClass: 'bg-[#090A0D] text-slate-400 border-t border-[#1C2029]',
+    },
+    'midnight-pro': {
+        id: 'midnight-pro',
+        name: 'Obsidian Midnight',
         tagline: 'Cinematic Noir & Radiant Gold',
         description: 'Immersive deep graphite canvas, layered dark surfaces, champagne gold highlights, and luminous typography. Ideal for boutique lounges, upscale nightlife, modern resorts, and design studios.',
         fontHeading: "'Cinzel', 'DM Serif Display', Georgia, serif",
@@ -179,9 +248,28 @@ export const WEBSITE_THEMES: Record<WebsiteThemeId, ThemeTokens> = {
     },
 };
 
-export function getThemeTokens(themeId?: string | null): ThemeTokens {
-    if (themeId && themeId in WEBSITE_THEMES) {
-        return WEBSITE_THEMES[themeId as WebsiteThemeId];
+export function normalizeThemeId(themeId?: string | null): WebsiteThemeId {
+    if (!themeId) return 'elegant-premium';
+    const clean = themeId.toLowerCase().trim();
+    if (clean === 'midnight' || clean === 'midnight-pro' || clean === 'bold-contemporary' || clean === 'obsidian' || clean === 'dark') {
+        return 'bold-contemporary';
     }
-    return WEBSITE_THEMES['elegant-premium'];
+    if (clean === 'modern-minimal' || clean === 'modern' || clean === 'minimal') {
+        return 'modern-minimal';
+    }
+    if (clean === 'warm-classic' || clean === 'warm' || clean === 'classic') {
+        return 'warm-classic';
+    }
+    if (clean === 'elegant-premium' || clean === 'elegant' || clean === 'premium') {
+        return 'elegant-premium';
+    }
+    if (clean in WEBSITE_THEMES) {
+        return clean as WebsiteThemeId;
+    }
+    return 'elegant-premium';
+}
+
+export function getThemeTokens(themeId?: string | null): ThemeTokens {
+    const normalized = normalizeThemeId(themeId);
+    return WEBSITE_THEMES[normalized] || WEBSITE_THEMES['elegant-premium'];
 }

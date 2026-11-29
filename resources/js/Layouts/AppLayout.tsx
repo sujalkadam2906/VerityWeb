@@ -2,6 +2,7 @@ import React, { PropsWithChildren, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import Icon from '@/Components/Icon';
 import ThemeSwitcher from '@/Components/ThemeSwitcher';
+import BrandLogo, { BrandSymbol } from '@/Components/BrandLogo';
 
 interface AppLayoutProps {
     title?: string;
@@ -29,12 +30,9 @@ export default function AppLayout({
             <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-app-border bg-app-surface md:flex">
                 <Link
                     href={route('dashboard')}
-                    className="flex min-h-20 items-center gap-2.5 px-6 text-xl font-semibold tracking-tight text-app-primary"
+                    className="flex min-h-20 items-center px-6"
                 >
-                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-app-accent text-app-accent-text shadow-sm">
-                        <Icon name="shield" className="h-5 w-5" />
-                    </span>
-                    VerityWeb
+                    <BrandLogo variant="horizontal" iconClassName="h-8 w-8" textClassName="text-xl" />
                 </Link>
 
                 <div className="mx-5 mb-6 flex items-center gap-3 border-b border-app-border py-4">
@@ -114,9 +112,10 @@ export default function AppLayout({
             >
                 <Link
                     href={route('dashboard')}
-                    className="mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-app-accent text-app-accent-text"
+                    className="mr-2 flex h-9 w-9 shrink-0 items-center justify-center"
+                    aria-label="VerityWeb Home"
                 >
-                    <Icon name="shield" className="h-5 w-5" />
+                    <BrandSymbol className="h-7 w-7" />
                 </Link>
                 {navItems.map((item) => (
                     <Link

@@ -3,7 +3,8 @@ import { Head, Link, router } from '@inertiajs/react';
 import axios from 'axios';
 import Icon from '@/Components/Icon';
 import PublicSiteView from '@/Components/PublicSiteView';
-import { WEBSITE_THEMES, WebsiteThemeId, getThemeTokens } from '@/types/theme';
+import { WEBSITE_THEMES, WebsiteThemeId, getThemeTokens, normalizeThemeId } from '@/types/theme';
+import { BrandSymbol } from '@/Components/BrandLogo';
 
 interface ImageAsset {
     id: number;
@@ -120,7 +121,7 @@ export default function Editor({ project, image_assets = [] }: EditorProps) {
 
     // Theme Settings
     const [activeTheme, setActiveTheme] = useState<WebsiteThemeId>(
-        (project.theme_settings?.theme as WebsiteThemeId) || 'elegant-premium'
+        normalizeThemeId(project.theme_settings?.theme)
     );
     const [color, setColor] = useState(project.theme_settings?.color || '#8B6F47');
     const [font, setFont] = useState(project.theme_settings?.font || 'Playfair Display');
@@ -438,10 +439,10 @@ export default function Editor({ project, image_assets = [] }: EditorProps) {
                 <div className="flex items-center gap-4">
                     <Link
                         href={route('dashboard')}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-600 text-white font-bold hover:bg-amber-500 shadow-sm"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 shadow-sm transition"
                         title="Back to dashboard"
                     >
-                        VW
+                        <BrandSymbol className="h-6 w-6" themeMode="dark" />
                     </Link>
                     <div>
                         <div className="flex items-center gap-2 text-xs text-slate-400">
@@ -507,31 +508,48 @@ export default function Editor({ project, image_assets = [] }: EditorProps) {
                 <div className="flex-1 bg-slate-950/80 p-4 sm:p-6 overflow-y-auto flex flex-col items-center justify-start">
                     {/* Viewport Frame */}
                     <div
-                        className={`transition-all duration-300 w-full overflow-hidden shadow-2xl ${
+                        className={`transition-all duration-300 overflow-hidden shadow-2xl flex flex-col ${
                             device === 'Mobile'
-                                ? 'max-w-[400px] rounded-3xl border-8 border-slate-800 my-4'
+                                ? 'w-[390px] rounded-[36px] border-[10px] border-slate-800 my-4 bg-slate-900 ring-1 ring-slate-700/50 shrink-0'
                                 : device === 'Tablet'
-                                ? 'max-w-[768px] rounded-2xl border-4 border-slate-800 my-2'
-                                : 'max-w-[1280px] rounded-xl border border-slate-800'
+                                ? 'w-[768px] rounded-2xl border-4 border-slate-800 my-3 bg-slate-900 ring-1 ring-slate-700/50 shrink-0'
+                                : 'w-full max-w-[1240px] rounded-xl border border-slate-800 bg-slate-900'
                         }`}
                     >
+                        {/* Realistic Mobile Notch / Status Bar */}
+                        {device === 'Mobile' && (
+                            <div className="flex h-7 items-center justify-between px-6 pt-1 text-[10px] text-slate-400 bg-slate-900 shrink-0 select-none">
+                                <span className="font-semibold text-slate-300">9:41</span>
+                                <div className="h-3.5 w-24 rounded-full bg-slate-950 border border-slate-800/80" />
+                                <div className="flex items-center gap-1.5 text-[9px] font-mono">
+                                    <span>5G</span>
+                                    <span>100%</span>
+                                </div>
+                            </div>
+                        )}
+
                         {/* Browser Chrome Header */}
-                        <div className="flex h-10 items-center justify-between border-b border-slate-800 bg-slate-900 px-4 text-xs text-slate-400">
+                        <div className="flex h-10 items-center justify-between border-b border-slate-800 bg-slate-900 px-4 text-xs text-slate-400 shrink-0">
                             <div className="flex gap-1.5">
                                 <span className="h-2.5 w-2.5 rounded-full bg-red-500/70" />
                                 <span className="h-2.5 w-2.5 rounded-full bg-amber-500/70" />
                                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/70" />
                             </div>
-                            <div className="flex items-center gap-2 rounded-md bg-slate-950 px-4 py-1 text-[11px] text-slate-300 border border-slate-800">
+                            <div className="flex items-center gap-2 rounded-md bg-slate-950 px-3 py-1 text-[11px] text-slate-300 border border-slate-800 truncate max-w-[200px] sm:max-w-xs">
                                 <span className="text-emerald-400">🔒</span>
-                                <span>https://verityweb.onrender.com/sites/{project.slug}</span>
+                                <span className="truncate">https://verityweb.onrender.com/sites/{project.slug}</span>
                             </div>
-                            <span className="text-[10px] text-slate-400 font-mono">{device} Preview</span>
+                            <span className="text-[10px] text-slate-400 font-mono">
+                                {device === 'Mobile' ? '390 × 844 px' : device === 'Tablet' ? '768 × 1024 px' : 'Desktop 1240px'}
+                            </span>
                         </div>
 
                         {/* Pixel-Perfect Live Rendered Component */}
-                        <div className="max-h-[82vh] overflow-y-auto bg-white">
-                            <PublicSiteView project={livePreviewData} />
+                        <div className="max-h-[80vh] overflow-y-auto overflow-x-hidden bg-white">
+                            <PublicSiteView
+                                project={livePreviewData}
+                                viewportMode={device.toLowerCase() as 'desktop' | 'tablet' | 'mobile'}
+                            />
                         </div>
                     </div>
                 </div>
@@ -991,9 +1009,9 @@ export default function Editor({ project, image_assets = [] }: EditorProps) {
                                     </p>
 
                                     <div className="space-y-3">
-                                        {(Object.keys(WEBSITE_THEMES) as WebsiteThemeId[]).map((tId) => {
+                                        {(['elegant-premium', 'modern-minimal', 'warm-classic', 'bold-contemporary'] as WebsiteThemeId[]).map((tId) => {
                                             const t = WEBSITE_THEMES[tId];
-                                            const isSelected = activeTheme === tId;
+                                            const isSelected = normalizeThemeId(activeTheme) === normalizeThemeId(tId);
                                             return (
                                                 <div
                                                     key={tId}

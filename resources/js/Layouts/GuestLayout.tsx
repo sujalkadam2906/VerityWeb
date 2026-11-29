@@ -1,4 +1,4 @@
-import ApplicationLogo from '@/Components/ApplicationLogo';
+import BrandLogo from '@/Components/BrandLogo';
 import ThemeSwitcher from '@/Components/ThemeSwitcher';
 import { Link } from '@inertiajs/react';
 import { PropsWithChildren } from 'react';
@@ -11,14 +11,13 @@ export default function Guest({ children }: PropsWithChildren) {
                 <ThemeSwitcher />
             </div>
 
-            <div>
-                <Link href="/" className="flex flex-col items-center gap-2">
-                    <ApplicationLogo className="h-16 w-16 fill-current text-app-accent" />
-                    <span className="text-xl font-bold tracking-tight text-app-primary">VerityWeb</span>
+            <div className="mb-2">
+                <Link href="/" className="flex items-center">
+                    <BrandLogo variant="horizontal" iconClassName="h-10 w-10" textClassName="text-2xl" />
                 </Link>
             </div>
 
-            <div className="mt-6 w-full overflow-hidden bg-app-surface border border-app-border px-6 py-6 shadow-sm sm:max-w-md sm:rounded-xl">
+            <div className="mt-4 w-full overflow-hidden bg-app-surface border border-app-border px-6 py-6 shadow-sm sm:max-w-md sm:rounded-xl">
                 {children}
             </div>
         </div>

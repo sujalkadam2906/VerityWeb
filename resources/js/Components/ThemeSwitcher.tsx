@@ -65,7 +65,7 @@ export default function ThemeSwitcher({ className = '' }: { className?: string }
                 className="inline-flex items-center gap-2 rounded-lg border border-app-border bg-app-surface px-3 py-1.5 text-xs font-medium text-app-primary shadow-sm transition-all hover:bg-app-elevated focus:outline-none focus:ring-2 focus:ring-app-accent"
             >
                 <span className="text-app-accent">{getThemeIcon(currentTheme.id)}</span>
-                <span className="hidden sm:inline">{currentTheme.name}</span>
+                <span className="hidden sm:inline font-semibold text-app-primary">{currentTheme.name}</span>
                 <svg className="h-3 w-3 text-app-muted opacity-70" viewBox="0 0 20 20" fill="currentColor">
                     <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
                 </svg>

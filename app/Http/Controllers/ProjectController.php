@@ -344,7 +344,17 @@ class ProjectController extends Controller
             'phone' => ['nullable', 'string', 'max:50'],
             'operating_hours' => ['nullable', 'string', 'max:150'],
             'weekend_hours' => ['nullable', 'string', 'max:150'],
+            'theme' => ['nullable', 'string', 'max:50'],
+            'theme_settings' => ['nullable', 'array'],
         ]);
+
+        if (!empty($validated['theme'])) {
+            $settings = $project->theme_settings ?? [];
+            $settings['theme'] = $validated['theme'];
+            $project->theme_settings = $settings;
+        } elseif (!empty($validated['theme_settings'])) {
+            $project->theme_settings = $validated['theme_settings'];
+        }
 
         if (!empty($validated['phone'])) {
             $project->phone = $validated['phone'];

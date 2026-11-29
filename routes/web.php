@@ -25,6 +25,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Project Creation & Intake
     Route::get('/projects/create', [ProjectController::class, 'create'])->name('projects.create');
     Route::post('/projects', [ProjectController::class, 'store'])->name('projects.store');
+    Route::post('/projects/save-draft', [ProjectController::class, 'saveDraft'])->name('projects.save-draft');
     Route::get('/projects/{project}/edit', [ProjectController::class, 'editIntake'])->name('projects.edit');
     Route::put('/projects/{project}', [ProjectController::class, 'updateIntake'])->name('projects.update');
 

@@ -147,6 +147,15 @@ class ProjectController extends Controller
     {
         $this->authorizeOwner($request, $project);
 
+        $existingEvidences = $project->evidences()->get()->map(function ($ev) {
+            return [
+                'id' => $ev->id,
+                'name' => $ev->file_name,
+                'type' => $ev->file_type,
+                'size' => $ev->file_size,
+            ];
+        })->toArray();
+
         return Inertia::render('Projects/Create', [
             'project' => [
                 'id' => $project->id,
@@ -157,8 +166,98 @@ class ProjectController extends Controller
                 'phone' => $project->phone ?? '',
                 'description' => $project->description ?? '',
                 'links' => !empty($project->links) ? $project->links : ['', '', ''],
+                'status' => $project->status,
             ],
+            'existingFiles' => $existingEvidences,
             'isEditing' => true,
+        ]);
+    }
+
+    public function saveDraft(
+        Request $request,
+        DocumentProcessingService $docService,
+        FactExtractionService $factService
+    ): \Illuminate\Http\JsonResponse {
+        $user = $request->user();
+        $projectId = $request->input('project_id') ?: $request->input('id');
+
+        $project = null;
+        if ($projectId) {
+            $project = BusinessProject::where('id', $projectId)
+                ->where('user_id', $user->id)
+                ->first();
+        }
+
+        $name = trim($request->input('name') ?: '');
+        $city = trim($request->input('city') ?: '');
+
+        if (!$project) {
+            $baseSlug = Str::slug($name ?: 'draft-' . Str::random(6));
+            $slug = $baseSlug;
+            $counter = 1;
+            while (BusinessProject::where('slug', $slug)->exists()) {
+                $slug = "{$baseSlug}-{$counter}";
+                $counter++;
+            }
+
+            $project = BusinessProject::create([
+                'user_id' => $user->id,
+                'name' => $name ?: 'Untitled Draft',
+                'city' => $city ?: 'Unspecified',
+                'category' => $request->input('category'),
+                'address' => $request->input('address'),
+                'phone' => $request->input('phone'),
+                'description' => $request->input('description'),
+                'links' => array_values(array_filter($request->input('links') ?? [], fn($l) => !empty(trim($l)))),
+                'status' => 'draft',
+                'kind' => 'cafe',
+                'slug' => $slug,
+                'theme_settings' => [
+                    'theme' => 'warm-editorial',
+                    'color' => '#8C5E3C',
+                    'font' => 'Playfair Display',
+                    'spacing' => 48,
+                ],
+            ]);
+        } else {
+            $project->fill([
+                'name' => $name ?: $project->name,
+                'city' => $city ?: $project->city,
+                'category' => $request->input('category', $project->category),
+                'address' => $request->input('address', $project->address),
+                'phone' => $request->input('phone', $project->phone),
+                'description' => $request->input('description', $project->description),
+            ]);
+
+            if ($request->has('links')) {
+                $project->links = array_values(array_filter($request->input('links'), fn($l) => !empty(trim($l))));
+            }
+
+            $project->save();
+        }
+
+        // Process any uploaded files attached to the draft
+        if ($request->hasFile('files')) {
+            foreach ($request->file('files') as $uploadedFile) {
+                if ($uploadedFile && $uploadedFile->isValid()) {
+                    try {
+                        $evidence = $docService->processUpload($project, $uploadedFile);
+                        $factService->extractFromEvidence($evidence);
+                    } catch (\Throwable $e) {
+                        Log::warning('Draft evidence upload failed: ' . $e->getMessage());
+                    }
+                }
+            }
+        }
+
+        // Sync baseline facts
+        $factService->syncIntakeFacts($project);
+
+        return response()->json([
+            'success' => true,
+            'project_id' => $project->id,
+            'message' => 'Draft saved successfully.',
+            'saved_at' => now()->format('H:i:s'),
         ]);
     }
 

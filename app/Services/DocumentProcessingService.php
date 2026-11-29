@@ -19,6 +19,13 @@ class DocumentProcessingService
 
     protected const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
+    protected ImageClassificationService $imageClassifier;
+
+    public function __construct(?ImageClassificationService $imageClassifier = null)
+    {
+        $this->imageClassifier = $imageClassifier ?? app(ImageClassificationService::class);
+    }
+
     /**
      * Normalize text to guaranteed valid UTF-8.
      * Safely handles Windows-1252/ISO-8859-1 encodings (smart quotes, dashes),
@@ -103,18 +110,39 @@ class DocumentProcessingService
             }
         } elseif ($fileType === 'image') {
             $imageInfo = @getimagesize($fullPath);
+            $width = 0;
+            $height = 0;
             if ($imageInfo) {
-                $metadata['width'] = $imageInfo[0];
-                $metadata['height'] = $imageInfo[1];
+                $width = $imageInfo[0];
+                $height = $imageInfo[1];
+                $metadata['width'] = $width;
+                $metadata['height'] = $height;
                 $metadata['channels'] = $imageInfo['channels'] ?? null;
             }
             // Store base64 data to ensure durability across ephemeral container restarts
+            $base64 = null;
             if ($size <= 6 * 1024 * 1024) {
                 $rawImgBytes = @file_get_contents($fullPath);
                 if ($rawImgBytes !== false) {
-                    $metadata['base64_data'] = base64_encode($rawImgBytes);
+                    $base64 = base64_encode($rawImgBytes);
+                    $metadata['base64_data'] = $base64;
                 }
             }
+
+            // Classify image using ImageClassificationService
+            $classification = $this->imageClassifier->classify(
+                $fullPath,
+                $base64,
+                $originalName,
+                $mime,
+                $width,
+                $height
+            );
+
+            $metadata['category'] = $classification['category'];
+            $metadata['confidence'] = $classification['confidence'];
+            $metadata['label'] = $classification['label'];
+            $metadata['tags'] = $classification['tags'];
         }
 
         // Enforce column bounds and UTF-8 validity for PostgreSQL compatibility
@@ -169,13 +197,17 @@ class DocumentProcessingService
                 'UTF-8'
             );
 
+            $classification = $img['classification'] ?? null;
             $assetMetadata = [
                 'source_document' => $sourceEvidence->file_name,
                 'source_evidence_id' => $sourceEvidence->id,
                 'page' => $img['page'],
                 'width' => $img['width'],
                 'height' => $img['height'],
-                'category' => $img['category'],
+                'category' => $classification['category'] ?? $img['category'],
+                'confidence' => $classification['confidence'] ?? 0.85,
+                'label' => $classification['label'] ?? "Page {$img['page']} Image {$imgNum}",
+                'tags' => $classification['tags'] ?? [],
                 'base64_data' => base64_encode($img['data']),
             ];
 
@@ -259,17 +291,15 @@ class DocumentProcessingService
                     if ($info && $info[0] >= 40 && $info[1] >= 40) {
                         $width = $info[0];
                         $height = $info[1];
-                        $ratio = $width / max(1, $height);
 
-                        // Intelligent Classification
-                        $category = 'gallery_photo';
-                        if ($ratio >= 1.25 && $width >= 600) {
-                            $category = 'hero_photo';
-                        } elseif ($width >= 400 && $height >= 300) {
-                            $category = 'room_photo';
-                        } elseif ($ratio >= 0.8 && $ratio <= 1.25 && $width <= 400) {
-                            $category = 'logo';
-                        }
+                        $classification = $this->imageClassifier->classify(
+                            null,
+                            base64_encode($rawJpeg),
+                            "pdf_page_{$pageNum}_img.jpg",
+                            'image/jpeg',
+                            $width,
+                            $height
+                        );
 
                         $images[] = [
                             'format' => 'jpeg',
@@ -278,7 +308,8 @@ class DocumentProcessingService
                             'width' => $width,
                             'height' => $height,
                             'page' => $pageNum,
-                            'category' => $category,
+                            'category' => $classification['category'],
+                            'classification' => $classification,
                         ];
                     }
                 }

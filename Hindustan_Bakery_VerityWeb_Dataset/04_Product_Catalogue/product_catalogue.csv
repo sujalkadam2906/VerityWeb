@@ -1,0 +1,45 @@
+product_id,category,product_name_as_listed,egg_status_as_documented,price_inr,description,ingredients,sizes_variants,product_photo,source_url,also_on_homepage,test_role,notes
+HB-001,Breads,Sadha bread,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-002,Breads,Milk bread,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,Official history page calls milk bread a specialty since day one
+HB-003,Breads,Sandwich bread,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-004,Breads,Brown Bread,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-005,Breads,Ladi pav,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-006,Breads,Sweet bun,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-007,Cookies,Chocolate leaf,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-008,Cookies,Nankatai,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-009,Cookies,Fruit biscuit,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-010,Cookies,Shrewsbury,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-011,Cookies,Almond cookies,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-012,Cookies,Family biscuit (Loni biscuit),not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,no,initial,Menu page only
+HB-013,Cookies,Kaaju mango,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,no,reserve-for-Add-test,Menu page only; name as listed on official menu
+HB-014,Cookies,Choco chips,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,no,initial,Menu page only
+HB-015,Cookies,Double choco,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,no,reserve-for-Add-test,Menu page only
+HB-016,Cookies,Butter cookies,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,no,initial,Menu page only
+HB-017,Cookies,Coconut cookies,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-018,Cookies,Eggless rusk,Eggless (stated in product name),unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,no,initial,Listed under Cookies on the menu page
+HB-019,Muffins,Chocolate muffins,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-020,Muffins,Vanilla chocochip muffins,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-021,Muffins,Red velvet,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,Listed as 'Red velvet' under Muffins
+HB-022,Muffins,Orange muffins,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-023,Khari,Twist Khari,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,Khari is an official specialty since day one
+HB-024,Khari,Milk batar,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-025,Khari,Milk toast,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-026,Khari,Fruit rusk,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-027,Khari,Methi Khari,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-028,Khari,Butter toast,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/,yes (homepage only),reserve-for-Add-test,Appears only on homepage KHARI / TOAST list
+HB-029,Dry Cakes,Butter cake,Contains egg (menu says 'with egg'),unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-030,Dry Cakes,Mawa cake,Contains egg (menu says 'with egg'),unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-031,Dry Cakes,Marble cake,Eggless (menu says 'Eggless'),unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,no,initial,
+HB-032,Dry Cakes,Orange fruit cake,Eggless (menu says 'Eggless'),unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,no,initial,
+HB-033,Dry Cakes,Pineapple cake,Eggless (menu says 'Eggless'),unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,no,initial,
+HB-034,Dry Cakes,Date and walnut cake,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,no,reserve-for-Add-test,
+HB-035,Dry Cakes,Red velvet cake,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,
+HB-036,Dry Cakes,Belgium chocolate cake,not documented; menu tags it '(APA)' - meaning unconfirmed,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,Do not expand 'APA' without confirmation from the business
+HB-037,Dry Cakes,Mud cake,not documented; menu tags it '(APA)' - meaning unconfirmed,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,yes,initial,Do not expand 'APA' without confirmation from the business
+HB-038,Dry Cakes,Plum cake,not documented; menu tags it '(APA)' - meaning unconfirmed,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,no,reserve-for-Add-test,Do not expand 'APA' without confirmation from the business
+HB-039,Puffs,Veg puff,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,no,initial,
+HB-040,Puffs,Paneer puff,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,no,reserve-for-Add-test,
+HB-041,Cupcakes,Regular cupcakes,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/menu/,no,reserve-for-Add-test,Only one cupcake item listed
+HB-042,Cakes,Chocolate Truffle,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/,yes (homepage only),initial,Homepage lists it twice with spelling variants 'Choclate Truffle' and 'Chocolate truffle'
+HB-043,Cakes,Black Forest,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/,yes (homepage only),initial,
+HB-044,Cakes,Ferrero Rocher,not documented,unknown,not documented,not documented,not documented,not available per product,https://thehindustanbakery.com/,yes (homepage only),reserve-for-Add-test,Homepage lists it as 'ferrero Rocher'

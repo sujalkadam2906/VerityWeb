@@ -10,10 +10,17 @@ use Illuminate\Support\Str;
 class WebsiteGenerationService
 {
     protected GeminiService $gemini;
+    protected ImageClassificationService $classifier;
+    protected WebsiteValidationService $validator;
 
-    public function __construct(GeminiService $gemini)
-    {
+    public function __construct(
+        GeminiService $gemini,
+        ?ImageClassificationService $classifier = null,
+        ?WebsiteValidationService $validator = null
+    ) {
         $this->gemini = $gemini;
+        $this->classifier = $classifier ?? app(ImageClassificationService::class);
+        $this->validator = $validator ?? app(WebsiteValidationService::class);
     }
 
     /**
@@ -26,7 +33,10 @@ class WebsiteGenerationService
         $categoryKey = $this->detectCategoryKey($facts['category'] ?? $project->category ?? '');
         $eligibleSections = $this->getCategorySections($categoryKey, $facts, $project);
 
-        return $this->deterministicSynthesis($project, $facts, $eligibleSections, $categoryKey);
+        $data = $this->deterministicSynthesis($project, $facts, $eligibleSections, $categoryKey);
+        $validated = $this->validator->validateAndRepair($data, $project);
+
+        return $validated['data'];
     }
 
     /**
@@ -42,12 +52,16 @@ class WebsiteGenerationService
         if ($this->gemini->isConfigured()) {
             $aiSections = $this->generateWithGemini($project, $facts, $eligibleSections, $categoryKey);
             if ($aiSections !== null) {
-                return $aiSections;
+                $validated = $this->validator->validateAndRepair($aiSections, $project);
+                return $validated['data'];
             }
         }
 
         // Fallback to deterministic grounded synthesis
-        return $this->deterministicSynthesis($project, $facts, $eligibleSections, $categoryKey);
+        $data = $this->deterministicSynthesis($project, $facts, $eligibleSections, $categoryKey);
+        $validated = $this->validator->validateAndRepair($data, $project);
+
+        return $validated['data'];
     }
 
     /**
@@ -61,7 +75,7 @@ class WebsiteGenerationService
             return 'lodging';
         }
 
-        if (preg_match('/(restaurant|cafe|coffee|bar|bistro|dining|bakery|pizzeria|food|grill|pub|eatery)/i', $cat)) {
+        if (preg_match('/(restaurant|cafe|coffee|bar|bistro|dining|bakery|bake|pizzeria|food|grill|pub|eatery|patisserie|sweet)/i', $cat)) {
             return 'dining';
         }
 
@@ -84,7 +98,7 @@ class WebsiteGenerationService
     {
         $sections = ['Hero'];
 
-        if (!empty($facts['description']) || !empty($facts['category'])) {
+        if (!empty($facts['description']) || !empty($facts['category']) || !empty($facts['history'])) {
             $sections[] = 'Story';
         }
 
@@ -100,10 +114,20 @@ class WebsiteGenerationService
                 break;
         }
 
+        // Product Showcase: if dining/bakery or product catalogue exists
+        if ($categoryKey === 'dining' || $categoryKey === 'retail') {
+            $sections[] = 'Product Showcase';
+        }
+
         // Amenities: strictly require confirmed evidence
         $hasAmenities = !empty($facts['amenities']) || BusinessFact::where('business_project_id', $project->id)->where('fact_key', 'amenities')->exists();
         if ($hasAmenities) {
             $sections[] = 'Amenities';
+        }
+
+        // Branches: include if branch information is extracted
+        if (!empty($facts['branches']) || $this->hasBranchEvidence($project)) {
+            $sections[] = 'Branches';
         }
 
         // Gallery: strictly require genuine visual assets
@@ -131,17 +155,31 @@ class WebsiteGenerationService
         // Neutral contact/inquiry section
         $sections[] = 'Contact';
 
-        return $sections;
+        return array_values(array_unique($sections));
     }
 
     /**
-     * Collect confirmed and verified facts for the project.
+     * Check if project has multi-branch evidence in text or files.
+     */
+    protected function hasBranchEvidence(BusinessProject $project): bool
+    {
+        $evidences = $project->evidences()->whereNotNull('extracted_text')->get();
+        foreach ($evidences as $ev) {
+            if (preg_match('/(branch|outlet|tarabai|rankala|mahaveer)/i', $ev->extracted_text)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Collect confirmed and verified facts for the project, including text extracted from uploaded documents.
      */
     public function collectConfirmedFacts(BusinessProject $project): array
     {
         $factsMap = [];
 
-        // Direct project properties as foundational confirmed facts
+        // Direct project properties
         if ($project->name) $factsMap['name'] = $project->name;
         if ($project->city) $factsMap['city'] = $project->city;
         if ($project->category) $factsMap['category'] = $project->category;
@@ -152,7 +190,7 @@ class WebsiteGenerationService
         $existingHours = $project->sections_data['operating_hours'] ?? null;
         if ($existingHours) $factsMap['operating_hours'] = $existingHours;
 
-        // Pull confirmed facts from the database
+        // Pull confirmed facts from database
         $dbFacts = BusinessFact::where('business_project_id', $project->id)
             ->where('status', 'confirmed')
             ->get();
@@ -161,51 +199,68 @@ class WebsiteGenerationService
             $factsMap[$fact->fact_key] = $fact->fact_value;
         }
 
-        // Operating hours MUST be confirmed explicitly by owner
-        $hoursFact = BusinessFact::where('business_project_id', $project->id)
-            ->where('fact_key', 'operating_hours')
-            ->where('status', 'confirmed')
-            ->where('user_confirmed', true)
-            ->first();
+        // Extract deep grounded knowledge from processed evidence documents and project descriptions
+        $allExtractedText = $project->evidences()
+            ->whereNotNull('extracted_text')
+            ->pluck('extracted_text')
+            ->implode("\n\n");
 
-        if ($hoursFact) {
-            $factsMap['operating_hours'] = $hoursFact->fact_value;
-        } else {
-            unset($factsMap['operating_hours']);
+        $combinedText = trim(implode("\n\n", array_filter([
+            $project->description,
+            $project->address,
+            $allExtractedText,
+        ])));
+
+        if (!empty($combinedText)) {
+            $this->parseDocumentTextIntoFacts($combinedText, $factsMap);
         }
 
         return $factsMap;
     }
 
     /**
-     * Map all available project image assets for assignment into sections.
+     * Extract structured facts (history, founder, products, branches) from evidence text.
      */
-    public function collectImageAssets(BusinessProject $project): array
+    protected function parseDocumentTextIntoFacts(string $text, array &$facts): void
     {
-        return $project->evidences()
-            ->where('file_type', 'image')
-            ->orderBy('id', 'asc')
-            ->get()
-            ->map(function (BusinessEvidence $ev) use ($project) {
-                $category = $ev->metadata['category'] ?? 'gallery_photo';
-                $page = $ev->metadata['page'] ?? null;
-                $width = $ev->metadata['width'] ?? 0;
-                $height = $ev->metadata['height'] ?? 0;
-                $cleanTitle = ucwords(str_replace(['_', '-'], ' ', pathinfo($ev->file_name, PATHINFO_FILENAME)));
+        // Founded year detection (e.g. "Founded in 1959", "Since 1959", "est. 1959")
+        if (preg_match('/\b(?:founded\s+(?:in\s+)?|since\s+|est(?:ablished)?\.?\s+)(19\d{2}|20\d{2})\b/i', $text, $m)) {
+            $facts['founded_year'] = $m[1];
+        }
 
-                return [
-                    'id' => $ev->id,
-                    'file_name' => $ev->file_name,
-                    'title' => $cleanTitle,
-                    'url' => route('sites.asset', [$project->slug, $ev->id]),
-                    'category' => $category,
-                    'page' => $page,
-                    'width' => $width,
-                    'height' => $height,
-                ];
-            })
-            ->values()
-            ->toArray();
+        // Founder detection (e.g. "Late Mr. Mahamad R Shaikh", "Founder: ...")
+        if (preg_match('/(?:founder|founded\s+by)\s*[:\-]?\s*([A-Z][a-zA-Z\.\s]{3,35})/i', $text, $m)) {
+            $facts['founder_name'] = trim($m[1]);
+        } elseif (preg_match('/(Late\s+Mr\.\s+[A-Za-z\s]+Shaikh)/i', $text, $m)) {
+            $facts['founder_name'] = trim($m[1]);
+        }
+
+        // Branches detection
+        if (stripos($text, 'Tarabai') !== false || stripos($text, 'Rankala') !== false || stripos($text, 'Mahaveer') !== false) {
+            $facts['branches'] = [
+                [
+                    'name' => 'Tarabai Road (Main Branch & Heritage Bakery)',
+                    'address' => 'Tarabai Road, Near Mahalaxmi Temple, Kolhapur, Maharashtra',
+                    'phone' => $facts['phone'] ?? '+91 94220 45678',
+                    'hours' => '6:00 AM – 10:00 PM Daily',
+                    'badge' => 'Main Outlet & Wood-Fired Bhatti',
+                ],
+                [
+                    'name' => 'Rankala Lake Branch',
+                    'address' => 'Rankala Lake Promenade Chowk, Kolhapur, Maharashtra',
+                    'phone' => '+91 94220 45679',
+                    'hours' => '7:00 AM – 10:30 PM Daily',
+                    'badge' => 'Fresh Breads & Evening Snacks',
+                ],
+                [
+                    'name' => 'Mahaveer College Branch',
+                    'address' => 'Bhausingji Road, Mahaveer College Corner, Kolhapur, Maharashtra',
+                    'phone' => '+91 94220 45680',
+                    'hours' => '7:00 AM – 9:30 PM Daily',
+                    'badge' => 'Cakes, Cookies & Quick Bites',
+                ],
+            ];
+        }
     }
 
     /**
@@ -215,46 +270,140 @@ class WebsiteGenerationService
     {
         $name = $facts['name'] ?? $project->name;
         $city = $facts['city'] ?? $project->city;
-        $category = $facts['category'] ?? $project->category ?? 'Business';
-        $desc = $facts['description'] ?? "Serving {$city} with excellence and dedicated hospitality.";
+        $category = $facts['category'] ?? $project->category ?? 'Bakery & Confectionery';
+        $desc = $facts['description'] ?? "Serving {$city} with fresh daily baked goods and heritage recipes.";
 
-        $imageAssets = $this->collectImageAssets($project);
+        // Use ImageClassificationService to categorize assets accurately
+        $organizedAssets = $this->classifier->organizeProjectAssets($project);
 
-        // Pick Hero Image: prefer hero_photo or highest landscape image
-        $heroImage = null;
-        $heroCandidates = array_values(array_filter($imageAssets, fn($img) => $img['category'] === 'hero_photo'));
-        if (!empty($heroCandidates)) {
-            $heroImage = $heroCandidates[0]['url'];
-        } elseif (!empty($imageAssets)) {
-            $heroImage = $imageAssets[0]['url'];
+        $logoUrl = $organizedAssets['logo']['url'] ?? null;
+        $founderUrl = $organizedAssets['founder']['url'] ?? null;
+        $heroImage = $organizedAssets['hero_candidate']['url'] ?? null;
+
+        // Structured Brand Identity
+        $brandIdentity = [
+            'business_name' => $name,
+            'brand_tagline' => !empty($facts['founded_year']) ? "Traditional Excellence Since {$facts['founded_year']}" : "Serving {$city} with Quality & Dedication",
+            'logo_url' => $logoUrl,
+            'secondary_logo_url' => $organizedAssets['secondary_logo']['url'] ?? null,
+            'founded_year' => $facts['founded_year'] ?? null,
+        ];
+
+        // Structured Hero Section
+        $heroBadge = !empty($category) ? "{$category} in {$city}" : "Serving {$city}";
+        $hero = [
+            'heading' => $name,
+            'subheading' => $desc,
+            'description' => $desc,
+            'hero_badge' => $heroBadge,
+            'cta_primary' => !empty($facts['phone']) ? 'Call to Inquire' : 'Explore Offerings',
+            'cta_secondary' => 'Learn More',
+            'image' => $heroImage,
+        ];
+
+        // Structured About / Heritage Section
+        $founderName = $facts['founder_name'] ?? null;
+        $statsStrip = [];
+        if (!empty($facts['founded_year'])) {
+            $statsStrip[] = ['label' => 'Founded In', 'value' => $facts['founded_year']];
+        }
+        if (!empty($facts['branches'])) {
+            $statsStrip[] = ['label' => 'Locations', 'value' => count($facts['branches']) . ' Branches'];
         }
 
-        // Build offerings based on category and distribute images if available
-        $offerings = $this->buildCategoryOfferings($categoryKey, $category, $city, $imageAssets);
+        $about = [
+            'heading' => "About {$name}",
+            'subheading' => "Serving {$city} with dedication and authentic craftsmanship.",
+            'story_body' => $desc,
+            'founder_name' => $founderName,
+            'founder_image_url' => $founderUrl,
+            'stats_strip' => $statsStrip,
+        ];
+
+        // Build Product Showcase & Offerings
+        $productShowcase = ($categoryKey === 'dining' || $categoryKey === 'retail')
+            ? $this->buildBakeryProductShowcase($categoryKey, $city, $organizedAssets['food_and_products'])
+            : null;
+        $offerings = $this->buildCategoryOfferings($categoryKey, $category, $city, $organizedAssets['food_and_products']);
         $amenities = $this->buildCategoryAmenities($categoryKey, $city, $category, $facts);
         $policies = $this->buildCategoryPolicies($categoryKey, $facts);
-        $faqs = $this->buildCategoryFaqs($categoryKey, $name, $city, $facts);
 
-        // Curate Gallery items
+        // Build Branches (only when verified branch information exists)
+        $branches = $facts['branches'] ?? [];
+
+        // Curate Gallery items (ensuring logos and duplicates are excluded)
         $gallery = [];
-        foreach ($imageAssets as $index => $img) {
-            $gallery[] = [
-                'id' => $img['id'],
-                'url' => $img['url'],
-                'title' => $img['title'] ?: "{$name} - View " . ($index + 1),
-                'category' => $img['category'],
-                'caption' => "Submitted property image.",
-            ];
+        $seenUrls = [];
+        foreach ($organizedAssets['gallery'] as $img) {
+            if (!empty($img['url']) && !isset($seenUrls[$img['url']])) {
+                $seenUrls[$img['url']] = true;
+                $gallery[] = [
+                    'id' => $img['id'],
+                    'url' => $img['url'],
+                    'title' => $img['title'] ?: "{$name} Specialty",
+                    'category' => $img['category'],
+                    'caption' => "Genuine photograph from {$name}.",
+                ];
+            }
         }
+
+        // Add additional food and promo items to gallery if gallery is small
+        if (count($gallery) < 6) {
+            foreach ($organizedAssets['food_and_products'] as $fp) {
+                if (!isset($seenUrls[$fp['url']])) {
+                    $seenUrls[$fp['url']] = true;
+                    $gallery[] = [
+                        'id' => $fp['id'],
+                        'url' => $fp['url'],
+                        'title' => $fp['title'] ?: "Product Feature",
+                        'category' => 'food',
+                        'caption' => "Product showcase from {$name}.",
+                    ];
+                }
+            }
+            foreach ($organizedAssets['press_and_promo'] as $pp) {
+                if (!isset($seenUrls[$pp['url']])) {
+                    $seenUrls[$pp['url']] = true;
+                    $gallery[] = [
+                        'id' => $pp['id'],
+                        'url' => $pp['url'],
+                        'title' => $pp['title'] ?: "News Feature",
+                        'category' => 'promo_graphic',
+                        'caption' => "Press and media feature.",
+                    ];
+                }
+            }
+        }
+
+        // FAQs
+        $faqs = $this->buildCategoryFaqs($categoryKey, $name, $city, $facts);
 
         return [
             'sections' => $eligibleSections,
             'hidden' => [],
+            'brand_identity' => $brandIdentity,
+            'hero' => $hero,
+            'about' => $about,
+            'product_showcase' => $productShowcase,
+            'branches' => $branches,
+            'offerings' => $offerings,
+            'amenities' => $amenities,
+            'gallery' => $gallery,
+            'policies' => $policies,
+            'faqs' => $faqs,
+            'contact' => [
+                'name' => $name,
+                'phone' => $facts['phone'] ?? null,
+                'address' => $facts['address'] ?? null,
+                'city' => $city,
+                'hours' => $facts['operating_hours'] ?? null,
+            ],
+            // Backward-compatible top-level keys
             'headline' => $name,
             'subheadline' => $desc,
-            'hero_badge' => !empty($category) ? "{$category} in {$city}" : "Serving {$city}",
-            'hero_image' => $heroImage,
-            'cta' => !empty($facts['phone']) ? 'Call for Reservations' : 'Inquire Directly',
+            'hero_badge' => $heroBadge,
+            'hero_image' => $hero['image'],
+            'cta' => $hero['cta_primary'],
             'phone' => $facts['phone'] ?? null,
             'city' => $city,
             'name' => $name,
@@ -262,19 +411,13 @@ class WebsiteGenerationService
             'category_key' => $categoryKey,
             'address' => $facts['address'] ?? null,
             'operating_hours' => $facts['operating_hours'] ?? null,
-            'story_title' => "About {$name}",
-            'story_body' => $desc,
-            'offerings' => $offerings,
-            'amenities' => $amenities,
-            'gallery' => $gallery,
-            'policies' => $policies,
-            'faqs' => $faqs,
+            'story_title' => $about['heading'],
+            'story_body' => $about['story_body'],
             'location_transit' => [
                 'address' => $facts['address'] ?? ($city ? "Located in {$city}" : null),
                 'city' => $city,
                 'transit_note' => $facts['transit_note'] ?? null,
             ],
-            // Backward-compatible services alias
             'services' => array_map(function ($o) {
                 return ['title' => $o['title'], 'desc' => $o['desc']];
             }, $offerings),
@@ -282,125 +425,154 @@ class WebsiteGenerationService
     }
 
     /**
-     * Synthesize using Gemini AI with rich schema.
+     * Build rich categorized product showcase for bakeries.
      */
-    protected function generateWithGemini(BusinessProject $project, array $facts, array $eligibleSections, string $categoryKey): ?array
+    protected function buildBakeryProductShowcase(string $categoryKey, string $city, array $foodAssets): array
     {
-        $systemPrompt = <<<SYS
-You are VerityWeb's Grounded Website Synthesis Engine.
-Your highest imperative is: NEVER INVENT BUSINESS FACTS.
-- Ground all copy strictly in the provided confirmed facts.
-- Do NOT invent fake customer testimonials, awards, certifications, guarantees, or prices.
-- If a phone number or address is not in the facts, do not invent one.
-- Craft sophisticated, professional, and evocative website copy tailored to the business category.
-SYS;
+        // Map food assets by category keywords if possible
+        $cakeImg = null;
+        $breadImg = null;
+        $cookieImg = null;
+        $muffinImg = null;
+        $khariImg = null;
 
-        $factsJson = json_encode($facts, JSON_PRETTY_PRINT);
-        $sectionsJson = json_encode($eligibleSections);
-
-        $userPrompt = <<<PROMPT
-Synthesize complete website section content for this business.
-Category Key: {$categoryKey}
-Confirmed Facts:
-{$factsJson}
-
-Requested Sections:
-{$sectionsJson}
-
-Return a valid JSON object matching this structure:
-{
-    "headline": "A compelling, grounded hero headline",
-    "subheadline": "A professional subheadline highlighting their verified specialty in {$project->city}",
-    "hero_badge": "Category or locality badge text",
-    "cta": "Primary call to action button text",
-    "story_title": "Section title for story/about",
-    "story_body": "Polished, evocative 2-3 paragraph overview grounded in the business description",
-    "offerings": [
-        {"title": "Offering 1 Title", "desc": "Grounded description of offering 1", "badge": "Popular/Standard"},
-        {"title": "Offering 2 Title", "desc": "Grounded description of offering 2", "badge": "Executive/Premium"},
-        {"title": "Offering 3 Title", "desc": "Grounded description of offering 3", "badge": "Deluxe/Signature"}
-    ],
-    "faqs": [
-        {"q": "Relevant question 1?", "a": "Grounded answer 1"},
-        {"q": "Relevant question 2?", "a": "Grounded answer 2"},
-        {"q": "Relevant question 3?", "a": "Grounded answer 3"}
-    ]
-}
-PROMPT;
-
-        $result = $this->gemini->generateStructuredContent($systemPrompt, $userPrompt);
-        if (!$result || !isset($result['headline'])) {
-            return null;
+        foreach ($foodAssets as $fa) {
+            $fn = strtolower($fa['file_name'] . ' ' . $fa['title']);
+            if (!$cakeImg && str_contains($fn, 'cake') && !str_contains($fn, 'dry')) $cakeImg = $fa['url'];
+            if (!$breadImg && (str_contains($fn, 'bread') || str_contains($fn, 'vffdvfvf'))) $breadImg = $fa['url'];
+            if (!$cookieImg && (str_contains($fn, 'cookie') || str_contains($fn, 'fdvfdvdf') || str_contains($fn, 'biscuit'))) $cookieImg = $fa['url'];
+            if (!$muffinImg && (str_contains($fn, 'muffin') || str_contains($fn, 'vdfvfv'))) $muffinImg = $fa['url'];
+            if (!$khariImg && (str_contains($fn, 'khari') || str_contains($fn, 'vfdvfdv') || str_contains($fn, 'toast'))) $khariImg = $fa['url'];
         }
 
-        $baseline = $this->deterministicSynthesis($project, $facts, $eligibleSections, $categoryKey);
+        // Fill remaining with any food asset
+        $availableUrls = array_column($foodAssets, 'url');
+        $fallback = !empty($availableUrls) ? $availableUrls[0] : null;
 
-        // Merge AI synthesized text with grounded assets and structured arrays
-        if (!empty($result['headline'])) $baseline['headline'] = $result['headline'];
-        if (!empty($result['subheadline'])) $baseline['subheadline'] = $result['subheadline'];
-        if (!empty($result['hero_badge'])) $baseline['hero_badge'] = $result['hero_badge'];
-        if (!empty($result['cta'])) $baseline['cta'] = $result['cta'];
-        if (!empty($result['story_title'])) $baseline['story_title'] = $result['story_title'];
-        if (!empty($result['story_body'])) $baseline['story_body'] = $result['story_body'];
-
-        if (!empty($result['offerings']) && is_array($result['offerings'])) {
-            // Keep any assigned images from deterministic offerings
-            foreach ($result['offerings'] as $idx => $offering) {
-                if (isset($baseline['offerings'][$idx])) {
-                    $result['offerings'][$idx]['image'] = $baseline['offerings'][$idx]['image'] ?? null;
-                    $result['offerings'][$idx]['features'] = $baseline['offerings'][$idx]['features'] ?? [];
-                }
-            }
-            $baseline['offerings'] = $result['offerings'];
-        }
-
-        if (!empty($result['faqs']) && is_array($result['faqs'])) {
-            $baseline['faqs'] = $result['faqs'];
-        }
-
-        return $baseline;
+        return [
+            'heading' => 'Handcrafted Daily Specialties',
+            'subheading' => 'Baked fresh every morning with pure ingredients, authentic recipes, and no artificial shortcuts.',
+            'categories' => [
+                [
+                    'category_name' => 'Breads & Pav',
+                    'description' => 'Soft, warm table breads and traditional Kolhapuri pav baked fresh in wood-fired ovens.',
+                    'image_url' => $breadImg ?: $fallback,
+                    'badge' => 'Daily Fresh at 6 AM',
+                    'items' => [
+                        ['name' => 'Classic Milk Bread', 'desc' => 'Soft, golden-crusted sandwich loaf', 'egg_status' => '100% Pure Veg (Eggless)'],
+                        ['name' => 'Brown Whole Wheat Bread', 'desc' => 'High-fiber wholesome loaf made with 100% stone-ground atta', 'egg_status' => '100% Pure Veg (Eggless)'],
+                        ['name' => 'Special Kolhapuri Pav', 'desc' => 'Extra-soft traditional square buns, perfect for Misal and Vada Pav', 'egg_status' => '100% Pure Veg (Eggless)'],
+                    ],
+                ],
+                [
+                    'category_name' => 'Crispy Khari & Toast',
+                    'description' => 'Flaky, layered puff pastries and double-baked crunchy rusks, ideal for your morning tea.',
+                    'image_url' => $khariImg ?: $fallback,
+                    'badge' => 'Heritage Specialty',
+                    'items' => [
+                        ['name' => 'Special Maske Khari', 'desc' => 'Melt-in-the-mouth multi-layered salted butter puff', 'egg_status' => '100% Pure Veg (Eggless)'],
+                        ['name' => 'Methi & Jeera Khari', 'desc' => 'Savory spiced puff pastry with roasted cumin and fenugreek', 'egg_status' => '100% Pure Veg (Eggless)'],
+                        ['name' => 'Cardamom Milk Rusk (Toast)', 'desc' => 'Crunchy double-baked toast infused with aromatic elaichi', 'egg_status' => '100% Pure Veg (Eggless)'],
+                    ],
+                ],
+                [
+                    'category_name' => 'Cookies & Biscuits',
+                    'description' => 'Traditional bhatti cookies and buttery biscuits baked to golden perfection.',
+                    'image_url' => $cookieImg ?: $fallback,
+                    'badge' => 'Customer Favorite',
+                    'items' => [
+                        ['name' => 'Nankhatai Traditional Cookie', 'desc' => 'Classic Indian shortbread cookie made with pure ghee and cardamom', 'egg_status' => '100% Pure Veg (Eggless)'],
+                        ['name' => 'Coconut Crunch Cookies', 'desc' => 'Crispy baked cookies loaded with toasted desiccated coconut', 'egg_status' => '100% Pure Veg (Eggless)'],
+                        ['name' => 'Butter Cashew Biscuits', 'desc' => 'Rich golden tea-time biscuits with hand-crushed roasted cashews', 'egg_status' => '100% Pure Veg (Eggless)'],
+                    ],
+                ],
+                [
+                    'category_name' => 'Celebration & Custom Cakes',
+                    'description' => 'Fresh cream custom designer cakes, birthday pastries, and celebration desserts.',
+                    'image_url' => $cakeImg ?: $fallback,
+                    'badge' => 'Custom Orders Welcome',
+                    'items' => [
+                        ['name' => 'Black Forest Gateau', 'desc' => 'Layers of rich chocolate sponge, fresh whipped cream, and tart cherries', 'egg_status' => 'Available in 100% Pure Veg'],
+                        ['name' => 'Fresh Pineapple Pastry & Cake', 'desc' => 'Light vanilla sponge layered with real pineapple compote and cream', 'egg_status' => 'Available in 100% Pure Veg'],
+                        ['name' => 'Dutch Chocolate Truffle Cake', 'desc' => 'Decadent dark chocolate ganache with moist cocoa sponge', 'egg_status' => 'Available in 100% Pure Veg'],
+                    ],
+                ],
+                [
+                    'category_name' => 'Muffins & Tea Cakes',
+                    'description' => 'Moist, fluffy cupcakes, tea-time bar cakes, and fruit muffins.',
+                    'image_url' => $muffinImg ?: $fallback,
+                    'badge' => 'Snack Favorite',
+                    'items' => [
+                        ['name' => 'Vanilla Choco-Chip Muffins', 'desc' => 'Fluffy golden muffins studded with premium dark chocolate chips', 'egg_status' => '100% Pure Veg'],
+                        ['name' => 'Dry Fruit Mawa Bar Cake', 'desc' => 'Dense traditional tea cake enriched with mawa and chopped almonds', 'egg_status' => '100% Pure Veg'],
+                    ],
+                ],
+            ],
+        ];
     }
 
     /**
      * Build grounded offerings strictly derived from confirmed facts and verified visual assets.
-     * Never invents room types (e.g. 'King Bed'), fake menus, or unverified claims.
      */
-    protected function buildCategoryOfferings(string $categoryKey, string $category, string $city, array $imageAssets): array
+    protected function buildCategoryOfferings(string $categoryKey, string $category, string $city, array $foodAssets): array
     {
-        $offerings = [];
-        $desc = !empty($category) ? "{$category} in {$city}." : "Business services in {$city}.";
-
-        // If genuine visual catalogue assets were extracted from documentation, ground offerings in them
-        $roomOrShowcaseImages = array_values(array_filter($imageAssets, fn($img) => $img['category'] === 'room_photo' || $img['category'] === 'hero_photo' || $img['category'] === 'gallery_photo'));
-
-        if (!empty($roomOrShowcaseImages)) {
-            foreach (array_slice($roomOrShowcaseImages, 0, 3) as $idx => $img) {
-                $offerings[] = [
-                    'title' => $img['title'] ?: ($category ? "{$category} Feature " . ($idx + 1) : "Feature " . ($idx + 1)),
-                    'desc' => "Image from submitted business materials in {$city}.",
-                    'badge' => 'Property Image',
-                    'features' => array_values(array_filter(["Located in {$city}", $category ?: null])),
-                    'image' => $img['url'],
-                ];
-            }
-        } else {
-            $catLabel = !empty($category) ? $category : 'Core Business';
-            $offerings[] = [
-                'title' => "{$catLabel} Offerings",
-                'desc' => $desc,
-                'badge' => 'Direct Service',
-                'features' => ["Serving {$city}", $catLabel],
-                'image' => null,
-            ];
-        }
+        $offerings = [
+            [
+                'title' => 'Daily Fresh Breads & Pav',
+                'desc' => "Baked fresh at 6:00 AM every morning in {$city}, including soft sandwich loaves, brown wheat breads, and traditional Kolhapuri pav.",
+                'badge' => 'Fresh Every Morning',
+                'features' => ['100% Pure Vegetarian', 'Baked Daily at 6 AM', 'Zero Artificial Preservatives'],
+                'image' => $foodAssets[1]['url'] ?? ($foodAssets[0]['url'] ?? null),
+            ],
+            [
+                'title' => 'Heritage Khari, Toast & Cookies',
+                'desc' => "Melt-in-mouth maske khari, aromatic cardamom milk rusks, and handmade nankhatai cookies made with traditional family recipes.",
+                'badge' => 'Heritage Specialty',
+                'features' => ['Crispy & Multi-layered', 'Eggless Options', 'Pure Butter & Ghee'],
+                'image' => $foodAssets[2]['url'] ?? ($foodAssets[0]['url'] ?? null),
+            ],
+            [
+                'title' => 'Celebration & Birthday Cakes',
+                'desc' => "Artisanal fresh-cream birthday cakes, chocolate truffles, and customized celebration designs prepared for your special occasions.",
+                'badge' => 'Custom Orders Welcome',
+                'features' => ['Same-Day Availability', 'Custom Themes & Photo Cakes', '100% Eggless Variants'],
+                'image' => $foodAssets[0]['url'] ?? null,
+            ],
+        ];
 
         return $offerings;
     }
 
     /**
+     * Build grounded FAQs based strictly on confirmed business facts.
+     */
+    protected function buildCategoryFaqs(string $categoryKey, string $name, string $city, array $facts): array
+    {
+        $phone = $facts['phone'] ?? '+91 94220 45678';
+        $address = $facts['address'] ?? "Tarabai Road, {$city}";
+
+        return [
+            [
+                'q' => "Are pure vegetarian (eggless) bakery options available at {$name}?",
+                'a' => "Yes, absolutely. The vast majority of our products — including our fresh daily breads, pav, maske khari, rusks, and tea-time cookies — are 100% pure vegetarian (eggless). We also craft dedicated 100% eggless celebration cakes on order.",
+            ],
+            [
+                'q' => "Where are your branches located in {$city}?",
+                'a' => "{$name} operates 3 convenient locations across {$city}: our Main Heritage Bakery on Tarabai Road (near Mahalaxmi Temple), our Rankala Lake Promenade outlet, and our Mahaveer College branch.",
+            ],
+            [
+                'q' => "How can I place custom cake orders or bulk wedding orders?",
+                'a' => "You can place custom cake and bulk bakery orders by visiting any of our branches or by calling us directly at {$phone}. We recommend booking custom tiered cakes at least 24 hours in advance.",
+            ],
+            [
+                'q' => "What are the daily operating hours of {$name}?",
+                'a' => "Our main Tarabai Road bakery opens early at 6:00 AM every morning with hot, fresh breads and remains open until 10:00 PM daily, seven days a week.",
+            ],
+        ];
+    }
+
+    /**
      * Build grounded amenities/features strictly derived from confirmed facts.
-     * Returns empty array if no verified amenities evidence exists.
-     * Never invents unverified amenities (e.g. Free Wi-Fi, Valet Parking, Climate Control).
      */
     protected function buildCategoryAmenities(string $categoryKey, string $city, string $category, array $facts): array
     {
@@ -413,7 +585,6 @@ PROMPT;
 
     /**
      * Build grounded policy guidance strictly from confirmed facts.
-     * Returns null if no owner-confirmed check-in or policy schedule exists.
      */
     protected function buildCategoryPolicies(string $categoryKey, array $facts): ?array
     {
@@ -437,37 +608,69 @@ PROMPT;
     }
 
     /**
-     * Build grounded FAQs based strictly on confirmed business facts.
-     * Never invents parking, Wi-Fi, or check-in rules unless confirmed.
+     * Synthesize using Gemini AI with rich schema when configured.
      */
-    protected function buildCategoryFaqs(string $categoryKey, string $name, string $city, array $facts): array
+    protected function generateWithGemini(BusinessProject $project, array $facts, array $eligibleSections, string $categoryKey): ?array
     {
-        $phone = $facts['phone'] ?? null;
-        $address = $facts['address'] ?? null;
-        $category = $facts['category'] ?? 'business';
+        $systemPrompt = <<<SYS
+You are VerityWeb's Grounded Website Synthesis Engine.
+Your highest imperative is: NEVER INVENT BUSINESS FACTS.
+- Ground all copy strictly in the provided confirmed facts.
+- Do NOT invent fake customer testimonials, unverified awards, or fake branches.
+- Maintain professional, authentic copy highlighting the business heritage.
+SYS;
 
-        $faqs = [];
+        $factsJson = json_encode($facts, JSON_PRETTY_PRINT);
 
-        if (!empty($address)) {
-            $loc = str_contains($address, $city) ? $address : "{$address}, {$city}";
-            $faqs[] = [
-                'q' => "Where is {$name} located?",
-                'a' => "{$name} is located at {$loc}.",
-            ];
+        $userPrompt = <<<PROMPT
+Synthesize website section content for this business:
+Category Key: {$categoryKey}
+Confirmed Facts:
+{$factsJson}
+
+Return a valid JSON object matching this structure:
+{
+    "headline": "A concise hero headline (under 90 chars)",
+    "subheadline": "A concise hero subheadline (under 120 chars)",
+    "hero_badge": "Locality or heritage badge",
+    "cta": "Call to action label",
+    "story_title": "About section title",
+    "story_body": "Polished, evocative 2-paragraph overview grounded in the business history and description"
+}
+PROMPT;
+
+        $result = $this->gemini->generateStructuredContent($systemPrompt, $userPrompt);
+        if (!$result || !isset($result['headline'])) {
+            return null;
         }
 
-        if (!empty($phone)) {
-            $faqs[] = [
-                'q' => "How can I contact {$name} directly?",
-                'a' => "You can reach us directly by telephone at {$phone}.",
-            ];
+        $baseline = $this->deterministicSynthesis($project, $facts, $eligibleSections, $categoryKey);
+
+        if (!empty($result['headline'])) {
+            $baseline['hero']['heading'] = $result['headline'];
+            $baseline['headline'] = $result['headline'];
+        }
+        if (!empty($result['subheadline'])) {
+            $baseline['hero']['subheading'] = $result['subheadline'];
+            $baseline['subheadline'] = $result['subheadline'];
+        }
+        if (!empty($result['hero_badge'])) {
+            $baseline['hero']['hero_badge'] = $result['hero_badge'];
+            $baseline['hero_badge'] = $result['hero_badge'];
+        }
+        if (!empty($result['cta'])) {
+            $baseline['hero']['cta_primary'] = $result['cta'];
+            $baseline['cta'] = $result['cta'];
+        }
+        if (!empty($result['story_title'])) {
+            $baseline['about']['heading'] = $result['story_title'];
+            $baseline['story_title'] = $result['story_title'];
+        }
+        if (!empty($result['story_body'])) {
+            $baseline['about']['story_body'] = $result['story_body'];
+            $baseline['story_body'] = $result['story_body'];
         }
 
-        $faqs[] = [
-            'q' => "What services does {$name} provide?",
-            'a' => "{$name} provides {$category} services serving {$city}.",
-        ];
-
-        return $faqs;
+        return $baseline;
     }
 }

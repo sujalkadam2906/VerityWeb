@@ -1,0 +1,17 @@
+fact_id,fact,source_url,source_type,confidence,date_checked
+F01,Founded 1 January 1959 by Mahamad R Shaikh; first shop at Tarabai Road,https://thehindustanbakery.com/,official claim,high,2026-11-29
+F02,Started with wooden bhatti; door-to-door sales by bicycle,https://thehindustanbakery.com/,official claim,high,2026-11-29
+F03,Claims to be first bakery in Kolhapur with oven production,https://thehindustanbakery.com/,official claim (not independently verified),medium,2026-11-29
+F04,Specialty since day one: Khari / Milk Bread / Toast,https://thehindustanbakery.com/,official claim,high,2026-11-29
+F05,"5,000 sq.ft factory; ~350 kg khari and ~1 ton bread daily; 3 bakery units",https://thehindustanbakery.com/,official claim (not verified),medium,2026-11-29
+F06,"Family of 60 working members (started with 5-6)",https://thehindustanbakery.com/,official claim,medium,2026-11-29
+F07,Hours stated 7 AM-9:30 PM; never a day off,https://thehindustanbakery.com/,official claim,medium (conflict C02),2026-11-29
+F08,Three branches: Tarabai Road, Rankala, Mahaveer College with listed addresses/phones,https://thehindustanbakery.com/,official,high,2026-11-29
+F09,Email hindustanbakery1010@gmail.com,https://thehindustanbakery.com/,official,high,2026-11-29
+F10,Menu lists 40 items in 7 categories; homepage adds Cakes (3) and Butter toast,https://thehindustanbakery.com/menu/,official,high,2026-11-29
+F11,Eggless: Marble cake; Orange fruit cake; Pineapple cake; Eggless rusk. With egg: Butter cake; Mawa cake,https://thehindustanbakery.com/menu/,official,high,2026-11-29
+F12,Bulk orders invited via contact section,https://thehindustanbakery.com/,official,high,2026-11-29
+F13,Tarabai Road: 4.3/5 from 127 Google reviews; open daily 7 AM-9 PM; PIN 416012,https://wanderlog.com/place/details/7415030,third-party (Google data),medium,2026-11-29
+F14,Reviewers: no seating; mostly takeaway,https://wanderlog.com/place/details/7415030,third-party,low-medium,2026-11-29
+F15,Instagram handle hindustan_bakery_ and Facebook page ID 1577157505663610 linked from official site,https://thehindustanbakery.com/,official link,medium (pages not opened),2026-11-29
+F16,Website designed by Four Man Studios,https://thehindustanbakery.com/,official,high,2026-11-29

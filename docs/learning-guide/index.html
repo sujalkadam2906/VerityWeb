@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VerityWeb — Complete Project Learning & Presentation Handbook</title>
+    <style>
+        :root {
+            --bg-color: #ffffff;
+            --text-color: #111111;
+            --text-muted: #555555;
+            --border-color: #e5e5e5;
+            --card-bg: #fafafa;
+            --card-hover: #f0f0f0;
+            --badge-bg: #eeeeee;
+            --accent-black: #000000;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.6;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 1040px;
+            margin: 0 auto;
+        }
+
+        header {
+            border-bottom: 2px solid var(--accent-black);
+            padding-bottom: 24px;
+            margin-bottom: 40px;
+        }
+
+        .brand-badge {
+            display: inline-block;
+            background: var(--accent-black);
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            padding: 4px 10px;
+            border-radius: 4px;
+            margin-bottom: 12px;
+        }
+
+        h1 {
+            font-size: 32px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            font-size: 18px;
+            color: var(--text-muted);
+            margin-bottom: 16px;
+        }
+
+        .meta-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            font-size: 13px;
+            color: var(--text-muted);
+            padding-top: 12px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .meta-item strong {
+            color: var(--text-color);
+        }
+
+        /* Progress Bar */
+        .progress-box {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 40px;
+        }
+
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .progress-track {
+            background: #e0e0e0;
+            border-radius: 6px;
+            height: 10px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            background: var(--accent-black);
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        /* Section Styling */
+        section {
+            margin-bottom: 48px;
+        }
+
+        .section-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .section-title {
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+        }
+
+        .section-count {
+            font-size: 12px;
+            background: var(--badge-bg);
+            padding: 2px 8px;
+            border-radius: 12px;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        /* Card Grids */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 16px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 16px 20px;
+            transition: all 0.15s ease;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .card:hover {
+            background: var(--card-hover);
+            border-color: #bbb;
+            transform: translateY(-1px);
+        }
+
+        .card input[type="checkbox"] {
+            margin-top: 4px;
+            cursor: pointer;
+            accent-color: #000000;
+            width: 16px;
+            height: 16px;
+        }
+
+        .card-content {
+            flex: 1;
+        }
+
+        .card-number {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 2px;
+        }
+
+        .card-title {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: var(--text-color);
+        }
+
+        .card-desc {
+            font-size: 13px;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+
+        /* Footer */
+        footer {
+            border-top: 1px solid var(--border-color);
+            padding-top: 24px;
+            text-align: center;
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-top: 60px;
+        }
+
+        footer a {
+            color: var(--text-color);
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <span class="brand-badge">Official Architecture Handbook</span>
+            <h1>VerityWeb — Complete Project Learning Guide</h1>
+            <p class="subtitle">"Your business information. A website that gets it right."</p>
+            <div class="meta-strip">
+                <div class="meta-item"><strong>Backend:</strong> Laravel 13 (PHP 8.3)</div>
+                <div class="meta-item"><strong>Frontend:</strong> React 18, TypeScript, Inertia.js v2</div>
+                <div class="meta-item"><strong>Database:</strong> PostgreSQL (Supabase)</div>
+                <div class="meta-item"><strong>AI Engine:</strong> Google Gemini 1.5 Flash</div>
+                <div class="meta-item"><strong>Cloud Hosting:</strong> Render (Docker Alpine)</div>
+                <div class="meta-item"><strong>Tests:</strong> 61 passed (223 assertions)</div>
+            </div>
+        </header>
+
+        <!-- Progress Tracker -->
+        <div class="progress-box">
+            <div class="progress-header">
+                <span>Handbook Reading Progress</span>
+                <span id="progress-percent">0% Completed</span>
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill" id="progress-bar"></div>
+            </div>
+        </div>
+
+        <!-- Section 1: Foundational Concepts -->
+        <section>
+            <div class="section-header">
+                <h2 class="section-title">Part 1: The Core Concept & The Problem</h2>
+                <span class="section-count">Chapters 01 – 05</span>
+            </div>
+            <div class="grid">
+                <div class="card">
+                    <input type="checkbox" id="chk-00" onchange="updateProgress()">
+                    <a href="START_HERE.md" class="card-content" target="_blank">
+                        <div class="card-number">Orientation</div>
+                        <div class="card-title">Start Here: Your Learning Roadmap</div>
+                        <div class="card-desc">Beginner quick-start guide, analogies, and how to study this codebase.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <input type="checkbox" id="chk-01" onchange="updateProgress()">
+                    <a href="01_THE_PROBLEM_AND_THE_IDEA.md" class="card-content" target="_blank">
+                        <div class="card-number">Chapter 01</div>
+                        <div class="card-title">The Problem & The Idea</div>
+                        <div class="card-desc">Why local businesses struggle with sites and the danger of hallucinating AI.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <input type="checkbox" id="chk-02" onchange="updateProgress()">
+                    <a href="02_WHAT_VERITYWEB_DOES.md" class="card-content" target="_blank">
+                        <div class="card-number">Chapter 02</div>
+                        <div class="card-title">What VerityWeb Does (and Doesn't Do)</div>
+                        <div class="card-desc">The 4 states of facts (Verified, Conflicting, Unverified, Missing) and boundaries.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <input type="checkbox" id="chk-03" onchange="updateProgress()">
+                    <a href="03_COMPLETE_USER_JOURNEY.md" class="card-content" target="_blank">
+                        <div class="card-number">Chapter 03</div>
+                        <div class="card-title">The Complete User Journey</div>
+                        <div class="card-desc">17 technical steps from initial visitor landing to published live website.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <input type="checkbox" id="chk-04" onchange="updateProgress()">
+                    <a href="04_TECH_STACK_EXPLAINED.md" class="card-content" target="_blank">
+                        <div class="card-number">Chapter 04</div>
+                        <div class="card-title">The Tech Stack Explained</div>
+                        <div class="card-desc">Plain English breakdown of PHP, React, TypeScript, Inertia, Tailwind, and Supabase.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <input type="checkbox" id="chk-05" onchange="updateProgress()">
+                    <a href="05_SYSTEM_ARCHITECTURE.md" class="card-content" target="_blank">
+                        <div class="card-number">Chapter 05</div>
+                        <div class="card-title">System Architecture & Lifecycle</div>
+                        <div class="card-desc">Following an HTTP request from the browser through Nginx, FPM, and database.</div>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Technical Deep Dive -->
+        <section>
+            <div class="section-header">
+                <h2 class="section-title">Part 2: Codebase Architecture & Ingestion</h2>
+                <span class="section-count">Chapters 06 – 11</span>
+            </div>
+            <div class="grid">
+                <div class="card">
+                    <input type="checkbox" id="chk-06" onchange="updateProgress()">
+                    <a href="06_FRONTEND_EXPLAINED.md" class="card-content" target="_blank">
+                        <div class="card-number">Chapter 06</div>
+                        <div class="card-title">The Frontend Explained</div>
+                        <div class="card-desc">React 18 components, Inertia pages, TypeScript types, and live editor state.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <input type="checkbox" id="chk-07" onchange="updateProgress()">
+                    <a href="07_BACKEND_EXPLAINED.md" class="card-content" target="_blank">
+                        <div class="card-number">Chapter 07</div>
+                        <div class="card-title">The Backend Explained</div>
+                        <div class="card-desc">Laravel 13 structure, controllers, and domain services.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <input type="checkbox" id="chk-08" onchange="updateProgress()">
+                    <a href="08_DATABASE_AND_DATA_FLOW.md" class="card-content" target="_blank">
+                        <div class="card-number">Chapter 08</div>
+                        <div class="card-title">Database & Data Flow</div>
+                        <div class="card-desc">PostgreSQL tables, migrations, foreign keys, JSONB columns, and bakery examples.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <input type="checkbox" id="chk-09" onchange="updateProgress()">
+                    <a href="09_AUTHENTICATION_AND_SECURITY.md" class="card-content" target="_blank">
+                        <div class="card-number">Chapter 09</div>
+                        <div class="card-title">Authentication & Security</div>
+                        <div class="card-desc">Multi-tenant isolation, CSRF protection, and SSRF defenses.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <input type="checkbox" id="chk-10" onchange="updateProgress()">
+                    <a href="10_BUSINESS_INFORMATION_INTAKE.md" class="card-content" target="_blank">
+                        <div class="card-number">Chapter 10</div>
+                        <div class="card-title">Business Information Intake</div>
+                        <div class="card-desc">HTML metadata extraction, digital PDF stream parsing, and OCR limitations.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <input type="checkbox" id="chk-11" onchange="updateProgress()">
+                    <a href="11_EVIDENCE_AND_FACT_VERIFICATION.md" class="card-content" target="_blank">
+                        <div class="card-number">Chapter 11</div>
+                        <div class="card-title">Fact Verification & Conflict Engine</div>
+                        <div class="card-desc">Confidence scoring, detecting contradictory hours, and human-in-the-loop gates.</div>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: AI, Editor & Deployment -->
+        <section>
+            <div class="section-header">
+                <h2 class="section-title">Part 3: AI Synthesis, Deployment & Quality</h2>
+                <span class="section-count">Chapters 12 – 19</span>
+            </div>
+            <div class="grid">
+                <div class="card">
+                    <input type="checkbox" id="chk-12" onchange="updateProgress()">
+                    <a href="12_GEMINI_AI_INTEGRATION.md" class="card-content" target="_blank">
+                        <div class="card-number">Chapter 12</div>
+                        <div class="card-title">Google Gemini AI Integration</div>
+                        <div class="card-desc">Grounded system prompts, structured JSON schemas, and exponential backoff.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <input type="checkbox" id="chk-13" onchange="updateProgress()">
+                    <a href="13_WEBSITE_GENERATION_AND_FALLBACK.md" class="card-content" target="_blank">
+                        <div class="card-number">Chapter 13</div>
+                        <div class="card-title">Website Generation & Fallback</div>
+                        <div class="card-desc">Dual-tier architecture and deterministic offline rule-based synthesis.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <input type="checkbox" id="chk-14" onchange="updateProgress()">
+                    <a href="14_WEBSITE_EDITOR_AND_PUBLISHING.md" class="card-content" target="_blank">
+                        <div class="card-number">Chapter 14</div>
+                        <div class="card-title">Website Editor & Publishing</div>
+                        <div class="card-desc">Live split-screen editing, single-section AI regeneration, and public slugs.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <input type="checkbox" id="chk-15" onchange="updateProgress()">
+                    <a href="15_DOCKER_AND_DEPLOYMENT.md" class="card-content" target="_blank">
+                        <div class="card-number">Chapter 15</div>
+                        <div class="card-title">Docker, Nginx & Deployment</div>
+                        <div class="card-desc">Supervisord orchestration, Render container runtime, and reverse-proxy header fixes.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <input type="checkbox" id="chk-16" onchange="updateProgress()">
+                    <a href="16_TESTING_AND_QUALITY_ASSURANCE.md" class="card-content" target="_blank">
+                        <div class="card-number">Chapter 16</div>
+                        <div class="card-title">Testing & Quality Assurance</div>
+                        <div class="card-desc">61 automated tests, 223 assertions, Http::fake() mocking, and TypeScript checks.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <input type="checkbox" id="chk-17" onchange="updateProgress()">
+                    <a href="17_TECHNICAL_CHALLENGES_AND_SOLUTIONS.md" class="card-content" target="_blank">
+                        <div class="card-number">Chapter 17</div>
+                        <div class="card-title">10 Technical Challenges Solved</div>
+                        <div class="card-desc">Deep dive into real bugs, trade-offs, and engineering solutions.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <input type="checkbox" id="chk-18" onchange="updateProgress()">
+                    <a href="18_LIMITATIONS_AND_FUTURE_IMPROVEMENTS.md" class="card-content" target="_blank">
+                        <div class="card-number">Chapter 18</div>
+                        <div class="card-title">Limitations & Future Roadmap</div>
+                        <div class="card-desc">Honest architectural constraints (no OCR, ephemeral disks) and future plans.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <input type="checkbox" id="chk-19" onchange="updateProgress()">
+                    <a href="19_COMPLETE_PROJECT_REVISION.md" class="card-content" target="_blank">
+                        <div class="card-number">Chapter 19</div>
+                        <div class="card-title">Quick Revision Cheatsheet</div>
+                        <div class="card-desc">10-minute high-yield summary of elevator pitches, metrics, and traps to avoid.</div>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 4: Diagrams -->
+        <section>
+            <div class="section-header">
+                <h2 class="section-title">Part 4: Architectural Diagrams</h2>
+                <span class="section-count">5 Mermaid Flows</span>
+            </div>
+            <div class="grid">
+                <div class="card">
+                    <a href="diagrams/SYSTEM_ARCHITECTURE.md" class="card-content" target="_blank">
+                        <div class="card-number">Diagram 1</div>
+                        <div class="card-title">System Architecture Flow</div>
+                        <div class="card-desc">Browser, Render edge, Docker, Nginx, PHP-FPM, PostgreSQL, and Gemini.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <a href="diagrams/USER_WORKFLOW.md" class="card-content" target="_blank">
+                        <div class="card-number">Diagram 2</div>
+                        <div class="card-title">User Workflow Sequence</div>
+                        <div class="card-desc">End-to-end sequence diagram mapping actions from intake to publishing.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <a href="diagrams/AI_GENERATION_FLOW.md" class="card-content" target="_blank">
+                        <div class="card-number">Diagram 3</div>
+                        <div class="card-title">AI Generation & Fallback Flow</div>
+                        <div class="card-desc">Decision flowchart showing backoff retries and fallback activation.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <a href="diagrams/DATA_FLOW.md" class="card-content" target="_blank">
+                        <div class="card-number">Diagram 4</div>
+                        <div class="card-title">Data Transformation Pipeline</div>
+                        <div class="card-desc">How unstructured files become atomic facts and structured JSON schemas.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <a href="diagrams/DEPLOYMENT_FLOW.md" class="card-content" target="_blank">
+                        <div class="card-number">Diagram 5</div>
+                        <div class="card-title">Container Deployment Lifecycle</div>
+                        <div class="card-desc">GitHub webhook trigger, multi-stage Docker build, and health probe check.</div>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 5: Video & Interviews -->
+        <section>
+            <div class="section-header">
+                <h2 class="section-title">Part 5: Video Presentation & Interview Prep</h2>
+                <span class="section-count">Scripts & 50+ Questions</span>
+            </div>
+            <div class="grid">
+                <div class="card">
+                    <a href="VIDEO_PRESENTATION/COMPLETE_VIDEO_SCRIPT.md" class="card-content" target="_blank">
+                        <div class="card-number">Video Script</div>
+                        <div class="card-title">Complete Presentation Script (7–10 Mins)</div>
+                        <div class="card-desc">Comprehensive walkthrough script with exact spoken words and screen actions.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <a href="VIDEO_PRESENTATION/SHORT_VIDEO_SCRIPT.md" class="card-content" target="_blank">
+                        <div class="card-number">Lightning Script</div>
+                        <div class="card-title">Short Video Script (2–3 Mins)</div>
+                        <div class="card-desc">Concise, high-impact demonstration script for fast evaluator screenings.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <a href="VIDEO_PRESENTATION/SCREEN_RECORDING_GUIDE.md" class="card-content" target="_blank">
+                        <div class="card-number">Recording Guide</div>
+                        <div class="card-title">Screen Recording Click Order</div>
+                        <div class="card-desc">Exact chronological navigation map to record your demo without mistakes.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <a href="INTERVIEW_PREPARATION/BASIC_PROJECT_QUESTIONS.md" class="card-content" target="_blank">
+                        <div class="card-number">Interview Questions</div>
+                        <div class="card-title">Basic Project Questions (Q1–Q8)</div>
+                        <div class="card-desc">What is VerityWeb, why it was built, and fundamental stack concepts.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <a href="INTERVIEW_PREPARATION/TECHNICAL_QUESTIONS.md" class="card-content" target="_blank">
+                        <div class="card-number">Interview Questions</div>
+                        <div class="card-title">Technical Full-Stack Questions (Q9–Q18)</div>
+                        <div class="card-desc">Inertia v2 mechanics, TypeScript safety, N+1 queries, and Vite bundler.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <a href="INTERVIEW_PREPARATION/ARCHITECTURE_QUESTIONS.md" class="card-content" target="_blank">
+                        <div class="card-number">Interview Questions</div>
+                        <div class="card-title">Architecture & Deployment (Q19–Q26)</div>
+                        <div class="card-desc">Nginx FastCGI, Supervisord PID 1, dynamic $PORT, and reverse-proxy bugs.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <a href="INTERVIEW_PREPARATION/SECURITY_QUESTIONS.md" class="card-content" target="_blank">
+                        <div class="card-number">Interview Questions</div>
+                        <div class="card-title">Security & Authorization (Q27–Q34)</div>
+                        <div class="card-desc">SSRF defense, multi-tenant IDOR prevention, CSRF, and log key redaction.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <a href="INTERVIEW_PREPARATION/AI_AND_GEMINI_QUESTIONS.md" class="card-content" target="_blank">
+                        <div class="card-number">Interview Questions</div>
+                        <div class="card-title">AI & Gemini Grounding (Q35–Q42)</div>
+                        <div class="card-desc">Prompt constraints, temperature: 0.1, backoff, and deterministic fallback.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <a href="INTERVIEW_PREPARATION/CHALLENGING_FOLLOW_UP_QUESTIONS.md" class="card-content" target="_blank">
+                        <div class="card-number">Interview Questions</div>
+                        <div class="card-title">Challenging Edge-Case Questions (Q43–Q50)</div>
+                        <div class="card-desc">Handling 100k scale, disaster recovery, slug collisions, and spam mitigation.</div>
+                    </a>
+                </div>
+                <div class="card">
+                    <a href="INTERVIEW_PREPARATION/PROJECT_EXPLANATION_PRACTICE.md" class="card-content" target="_blank">
+                        <div class="card-number">Practice Drills</div>
+                        <div class="card-title">Verbal Explanation Drills</div>
+                        <div class="card-desc">30-second, 2-minute, and 5-minute verbal practice drills with evaluation rubric.</div>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <footer>
+            <p>VerityWeb Engineering Handbook · Built for Masterful Technical Explanation · <a href="../../README.md">View Main Repository README</a></p>
+        </footer>
+    </div>
+
+    <script>
+        function updateProgress() {
+            const checkboxes = document.querySelectorAll('.card input[type="checkbox"]');
+            let checkedCount = 0;
+            checkboxes.forEach((cb) => {
+                if (cb.checked) checkedCount++;
+            });
+            const percent = Math.round((checkedCount / checkboxes.length) * 100);
+            document.getElementById('progress-bar').style.width = percent + '%';
+            document.getElementById('progress-percent').innerText = percent + '% Completed';
+
+            // Save to localStorage
+            const states = Array.from(checkboxes).map(cb => cb.checked);
+            localStorage.setItem('verityweb_learning_progress', JSON.stringify(states));
+        }
+
+        // Restore from localStorage
+        window.addEventListener('DOMContentLoaded', () => {
+            const saved = localStorage.getItem('verityweb_learning_progress');
+            if (saved) {
+                try {
+                    const states = JSON.parse(saved);
+                    const checkboxes = document.querySelectorAll('.card input[type="checkbox"]');
+                    states.forEach((checked, idx) => {
+                        if (checkboxes[idx]) checkboxes[idx].checked = checked;
+                    });
+                } catch(e) {}
+            }
+            updateProgress();
+        });
+    </script>
+</body>
+</html>

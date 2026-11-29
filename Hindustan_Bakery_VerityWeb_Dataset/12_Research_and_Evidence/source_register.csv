@@ -1,0 +1,16 @@
+source_id,url,type,used_for,reliability,date_accessed,notes
+S01,https://thehindustanbakery.com/,official,"identity, history, branches, categories, contacts",high,2026-11-29,
+S02,https://thehindustanbakery.com/menu/,official,full menu,high,2026-11-29,No prices
+S03,https://thehindustanbakery.com/gallery/,official,gallery image URLs,high,2026-11-29,35 images
+S04,https://thehindustanbakery.com/news-media/,official,news/media assets,high,2026-11-29,Video + 5 images; no articles
+S05,https://wanderlog.com/place/details/7415030,third-party aggregator (Google-sourced),"rating, hours, review themes",medium,2026-11-29,Matches official address/phone
+S06,https://wanderlog.com/list/geoCategory/437633/best-bakeries-in-kolhapur,third-party,rating snapshot 4.4/109 and one complaint,medium,2026-11-29,Conflicts with S05
+S07,https://in.worldorgs.com/catalog/kolhapur/bakery/hindustan-bakery,third-party directory,rating snapshot 4.5/18,low,2026-11-29,Stale
+S08,https://m.indiamart.com/hindustanbakery-kolhapur,third-party B2B listing,address cross-check only,low,2026-11-29,Phones and owner name differ; not used
+S09,https://www.facebook.com/Hindustan-Bakery-1577157505663610,social,link only,n/a,2026-11-29,Fetch blocked (robots)
+S10,https://www.youtube.com/watch?v=fRLdhcyQJZI,video,embed id only,n/a,2026-11-29,Fetch rate-limited
+EXCLUDED-1,https://wanderlog.com/place/details/4355250,different business (Vadodara),none,n/a,2026-11-29,
+EXCLUDED-2,https://wanderlog.com/place/details/11988461/hindustan-bakery,different business (Pune),none,n/a,2026-11-29,
+EXCLUDED-3,https://threebestrated.in/hindustan-bakers-and-confectioners-cake-shops-kolhapur-mh-UgoYQ,different business (Rajarampuri),none,n/a,2026-11-29,Also claims Since 1959
+EXCLUDED-4,https://magicpin.in/Kolhapur/Ichalkaranji/Restaurant/Hindustan-Bakery/store/4c74ca/menu,unverified (Ichalkaranji),none,n/a,2026-11-29,Prices there not used
+EXCLUDED-5,https://www.swiggy.com/city/pune/hindustan-bakery-karve-nagar-rest610747,different business (Pune),none,n/a,2026-11-29,

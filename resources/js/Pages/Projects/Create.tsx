@@ -13,12 +13,26 @@ interface CreateProps {
         phone: string;
         description: string;
         links: string[];
+        status?: string;
     };
+    existingFiles?: Array<{
+        id: number;
+        name: string;
+        type: string;
+        size: number;
+    }>;
     isEditing?: boolean;
 }
 
-export default function Create({ project, isEditing = false }: CreateProps) {
+export default function Create({ project, existingFiles = [], isEditing = false }: CreateProps) {
     const [step, setStep] = useState(0);
+    const [currentProjectId, setCurrentProjectId] = useState<number | null>(project?.id || null);
+    const [savingDraft, setSavingDraft] = useState(false);
+    const [draftFeedback, setDraftFeedback] = useState<{
+        status: 'idle' | 'saving' | 'saved' | 'error';
+        message?: string;
+        timestamp?: string;
+    }>({ status: 'idle' });
 
     const { data, setData, post, processing, errors } = useForm<{
         name: string;
@@ -68,6 +82,74 @@ export default function Create({ project, isEditing = false }: CreateProps) {
         setData('files', data.files.filter((_, i) => i !== index));
     };
 
+    const handleSaveDraft = async () => {
+        setSavingDraft(true);
+        setDraftFeedback({ status: 'saving', message: 'Saving draft to database…' });
+
+        try {
+            const formData = new FormData();
+            if (currentProjectId) {
+                formData.append('project_id', currentProjectId.toString());
+            }
+            formData.append('name', data.name);
+            formData.append('city', data.city);
+            formData.append('category', data.category);
+            formData.append('address', data.address);
+            formData.append('phone', data.phone);
+            formData.append('description', data.description);
+
+            data.links.forEach((link, idx) => {
+                if (link && link.trim()) {
+                    formData.append(`links[${idx}]`, link.trim());
+                }
+            });
+
+            data.files.forEach((file) => {
+                formData.append('files[]', file);
+            });
+
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+            const res = await fetch(route('projects.save-draft'), {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: formData,
+            });
+
+            const json = await res.json();
+            if (res.ok && json.success) {
+                if (json.project_id) {
+                    setCurrentProjectId(json.project_id);
+                }
+                // Reset file list to avoid re-uploading the same files on next draft save
+                if (data.files.length > 0) {
+                    setData('files', []);
+                }
+                setDraftFeedback({
+                    status: 'saved',
+                    message: `Draft saved at ${json.saved_at || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
+                    timestamp: json.saved_at,
+                });
+            } else {
+                setDraftFeedback({
+                    status: 'error',
+                    message: json.message || 'Failed to save draft. Please check form fields.',
+                });
+            }
+        } catch (err: any) {
+            setDraftFeedback({
+                status: 'error',
+                message: 'Network issue while saving draft. Please try again.',
+            });
+        } finally {
+            setSavingDraft(false);
+        }
+    };
+
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         const submitOptions = {
@@ -83,8 +165,9 @@ export default function Create({ project, isEditing = false }: CreateProps) {
             },
         };
 
-        if (isEditing && project) {
-            post(route('projects.update', project.id), {
+        const targetId = currentProjectId || project?.id;
+        if ((isEditing && project) || targetId) {
+            post(route('projects.update', targetId), {
                 ...submitOptions,
                 headers: { 'X-HTTP-Method-Override': 'PUT' },
             });
@@ -368,6 +451,23 @@ export default function Create({ project, isEditing = false }: CreateProps) {
                                     <strong>Evidence Ingestion:</strong> Documents uploaded here are securely processed by VerityWeb's Evidence Engine. Text-based PDFs and business menus are extracted to ground your business facts.
                                 </div>
 
+                                {existingFiles.length > 0 && (
+                                    <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-4">
+                                        <h4 className="text-xs font-semibold text-slate-800 mb-2 flex items-center gap-1.5">
+                                            <Icon name="check" className="h-4 w-4 text-emerald-600" />
+                                            Already Saved Documents & Images ({existingFiles.length})
+                                        </h4>
+                                        <div className="divide-y divide-slate-200/60 max-h-44 overflow-y-auto bg-white rounded-md border border-slate-200 px-3">
+                                            {existingFiles.map((ef) => (
+                                                <div key={ef.id} className="py-2 flex items-center justify-between text-xs">
+                                                    <span className="truncate text-slate-700 font-medium">{ef.name}</span>
+                                                    <span className="text-slate-400 shrink-0 ml-2">{(ef.size / 1024).toFixed(0)} KB · Saved in project</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
                                 <label
                                     onDragOver={(e) => e.preventDefault()}
                                     onDrop={handleFileDrop}
@@ -463,8 +563,10 @@ export default function Create({ project, isEditing = false }: CreateProps) {
                                         title: 'Business files',
                                         stepIndex: 2,
                                         summary:
-                                            data.files.map((f: File) => f.name).join(', ') ||
-                                            'No documents uploaded',
+                                            [
+                                                ...existingFiles.map((f) => `${f.name} (saved)`),
+                                                ...data.files.map((f: File) => f.name),
+                                            ].join(', ') || 'No documents uploaded',
                                     },
                                 ].map((sec) => (
                                     <div
@@ -522,35 +624,75 @@ export default function Create({ project, isEditing = false }: CreateProps) {
                         )}
 
                         {/* Navigation Actions */}
-                        <div className="mt-8 flex items-center justify-between border-t border-slate-100 pt-6">
-                            <button
-                                type="button"
-                                onClick={() => (step > 0 ? setStep(step - 1) : window.history.back())}
-                                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                            >
-                                Back
-                            </button>
-
-                            {step < 3 ? (
+                        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-6">
+                            <div className="flex items-center gap-3">
                                 <button
                                     type="button"
-                                    disabled={!canContinue()}
-                                    onClick={() => setStep(step + 1)}
-                                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-6 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    onClick={() => (step > 0 ? setStep(step - 1) : window.history.back())}
+                                    className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"
                                 >
-                                    Continue
-                                    <Icon name="arrow" className="h-4 w-4" />
+                                    Back
                                 </button>
-                            ) : (
+
                                 <button
-                                    type="submit"
-                                    disabled={processing}
-                                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-6 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
+                                    type="button"
+                                    disabled={savingDraft || processing}
+                                    onClick={handleSaveDraft}
+                                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
+                                    title="Save your progress as a draft and resume anytime"
                                 >
-                                    {processing ? 'Saving & Analyzing…' : (isEditing ? 'Save Changes & Review' : 'Start Research & Verification')}
-                                    <Icon name="arrow" className="h-4 w-4" />
+                                    {savingDraft ? (
+                                        <>
+                                            <svg className="h-4 w-4 animate-spin text-slate-500" viewBox="0 0 24 24" fill="none">
+                                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                                            </svg>
+                                            <span>Saving draft…</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Icon name="file" className="h-4 w-4 text-slate-500" />
+                                            <span>Save Draft</span>
+                                        </>
+                                    )}
                                 </button>
-                            )}
+
+                                {draftFeedback.status === 'saved' && (
+                                    <span className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                                        <Icon name="check" className="h-3.5 w-3.5 text-emerald-600" />
+                                        {draftFeedback.message}
+                                    </span>
+                                )}
+
+                                {draftFeedback.status === 'error' && (
+                                    <span className="text-xs font-medium text-red-600 bg-red-50 border border-red-200 px-2.5 py-1 rounded-full">
+                                        ⚠️ {draftFeedback.message}
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className="flex items-center gap-3">
+                                {step < 3 ? (
+                                    <button
+                                        type="button"
+                                        disabled={!canContinue()}
+                                        onClick={() => setStep(step + 1)}
+                                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-6 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        Continue
+                                        <Icon name="arrow" className="h-4 w-4" />
+                                    </button>
+                                ) : (
+                                    <button
+                                        type="submit"
+                                        disabled={processing}
+                                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-6 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
+                                    >
+                                        {processing ? 'Saving & Analyzing…' : (isEditing || currentProjectId ? 'Save Changes & Review' : 'Start Research & Verification')}
+                                        <Icon name="arrow" className="h-4 w-4" />
+                                    </button>
+                                )}
+                            </div>
                         </div>
                     </form>
                 </section>

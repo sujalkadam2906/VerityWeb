@@ -60,6 +60,54 @@ export interface ProjectData {
         story_body?: string;
         story_headline?: string;
         story_text?: string;
+        brand_identity?: {
+            business_name?: string;
+            brand_tagline?: string;
+            logo_url?: string;
+            secondary_logo_url?: string;
+            founded_year?: string;
+        };
+        hero?: {
+            heading?: string;
+            subheading?: string;
+            description?: string;
+            cta_primary?: string;
+            cta_secondary?: string;
+            image?: string | null;
+            hero_badge?: string;
+        };
+        about?: {
+            heading?: string;
+            subheading?: string;
+            story_body?: string;
+            founder_name?: string;
+            founder_image_url?: string;
+            stats_strip?: Array<{ label: string; value: string }>;
+        };
+        product_showcase?: {
+            heading?: string;
+            subheading?: string;
+            categories?: Array<{
+                category_name: string;
+                description?: string;
+                image_url?: string | null;
+                badge?: string;
+                items?: Array<{
+                    name: string;
+                    desc?: string;
+                    egg_status?: string;
+                    price?: string;
+                }>;
+            }>;
+        };
+        branches?: Array<{
+            name: string;
+            address: string;
+            phone?: string;
+            hours?: string;
+            badge?: string;
+            map_url?: string;
+        }>;
         offerings?: OfferingItem[];
         services?: OfferingItem[];
         amenities?: AmenityItem[];
@@ -109,15 +157,28 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
     const [guestMessage, setGuestMessage] = useState('');
     // Mobile navigation state
     const [mobileNavOpen, setMobileNavOpen] = useState(false);
+    // Product category tab state
+    const [selectedCategoryIdx, setSelectedCategoryIdx] = useState(0);
 
-    const headline = project.sections_data?.headline || project.name;
-    const subheadline = project.sections_data?.subheadline || project.description || (project.city ? `Located in ${project.city}.` : '');
-    const heroBadge = project.sections_data?.hero_badge || [project.category, project.city].filter(Boolean).join(' · ');
-    const heroImage = project.sections_data?.hero_image || (project.image_assets && project.image_assets.length > 0 ? project.image_assets[0].url : null);
-    const cta = project.sections_data?.cta || (project.phone ? 'Call to Inquire' : 'Contact Us');
+    const logoUrl =
+        project.sections_data?.brand_identity?.logo_url ||
+        project.image_assets?.find((img) => img.category === 'logo' || img.file_name?.toLowerCase().includes('logo'))?.url ||
+        project.sections_data?.gallery?.find((img) => img.category === 'logo' || img.file_name?.toLowerCase().includes('logo'))?.url ||
+        null;
 
-    const storyTitle = project.sections_data?.story_title || project.sections_data?.story_headline || `About ${project.name}`;
-    const storyBody = project.sections_data?.story_body || project.sections_data?.story_text || project.description || (project.city ? `Located in ${project.city}.` : '');
+    const brandName = project.sections_data?.brand_identity?.business_name || project.name;
+    const productShowcase = project.sections_data?.product_showcase;
+    const branches = project.sections_data?.branches || [];
+    const aboutData = project.sections_data?.about;
+
+    const headline = project.sections_data?.hero?.heading || project.sections_data?.headline || project.name;
+    const subheadline = project.sections_data?.hero?.subheading || project.sections_data?.subheadline || project.description || (project.city ? `Located in ${project.city}.` : '');
+    const heroBadge = project.sections_data?.hero?.hero_badge || project.sections_data?.hero_badge || [project.category, project.city].filter(Boolean).join(' · ');
+    const heroImage = project.sections_data?.hero?.image || project.sections_data?.hero_image || (project.image_assets && project.image_assets.length > 0 ? project.image_assets[0].url : null);
+    const cta = project.sections_data?.hero?.cta_primary || project.sections_data?.cta || (project.phone ? 'Call to Inquire' : 'Contact Us');
+
+    const storyTitle = aboutData?.heading || project.sections_data?.story_title || project.sections_data?.story_headline || `About ${project.name}`;
+    const storyBody = aboutData?.story_body || project.sections_data?.story_body || project.sections_data?.story_text || project.description || (project.city ? `Located in ${project.city}.` : '');
 
     const offerings = project.sections_data?.offerings || project.sections_data?.services || [];
     const amenities = project.sections_data?.amenities || [];
@@ -186,22 +247,43 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                 <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-8">
                     <a
                         href="#"
-                        style={{ fontFamily: tokens.fontHeading }}
-                        className={`${isMobile ? 'text-xl' : 'text-2xl'} font-bold tracking-tight hover:opacity-90 truncate max-w-[220px] sm:max-w-md`}
+                        className="flex items-center gap-2.5 sm:gap-3.5 hover:opacity-90 max-w-[280px] sm:max-w-md shrink-0"
                     >
-                        {project.name}
+                        {logoUrl && (
+                            <img
+                                src={logoUrl}
+                                alt={brandName}
+                                className="h-8 sm:h-10 w-auto max-w-[120px] sm:max-w-[150px] object-contain rounded"
+                            />
+                        )}
+                        <span
+                            style={{ fontFamily: tokens.fontHeading }}
+                            className={`${isMobile ? 'text-lg' : 'text-xl sm:text-2xl'} font-bold tracking-tight truncate`}
+                        >
+                            {brandName}
+                        </span>
                     </a>
 
                     {/* Desktop Menu: Hidden if in mobile preview, otherwise hidden on narrow screens */}
-                    <div className={`${isMobile ? 'hidden' : 'hidden md:flex'} items-center gap-7 text-sm font-medium`}>
+                    <div className={`${isMobile ? 'hidden' : 'hidden md:flex'} items-center gap-6 text-sm font-medium`}>
                         {activeSections.includes('Story') && (
                             <a href="#story" className="transition-opacity hover:opacity-70">
                                 Story
                             </a>
                         )}
-                        {(activeSections.includes('Accommodations') || activeSections.includes('Services') || activeSections.includes('Offerings')) && (
+                        {(productShowcase?.categories || activeSections.includes('Product Showcase')) && (
+                            <a href="#products" className="transition-opacity hover:opacity-70">
+                                Specialties
+                            </a>
+                        )}
+                        {(activeSections.includes('Accommodations') || activeSections.includes('Services') || activeSections.includes('Offerings')) && !productShowcase && (
                             <a href="#offerings" className="transition-opacity hover:opacity-70">
                                 {project.category.toLowerCase().includes('hotel') || project.category.toLowerCase().includes('lodg') ? 'Accommodations' : 'Offerings'}
+                            </a>
+                        )}
+                        {branches.length > 0 && (
+                            <a href="#branches" className="transition-opacity hover:opacity-70">
+                                Branches
                             </a>
                         )}
                         {activeSections.includes('Amenities') && amenities.length > 0 && (
@@ -380,25 +462,70 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                             </section>
                         )}
 
-                        {/* STORY SECTION */}
+                        {/* STORY & HERITAGE SECTION */}
                         {s === 'Story' && (
                             <section id="story" className={sectionPad} style={{ backgroundColor: tokens.bgAlt }}>
-                                <div className="mx-auto max-w-4xl text-center space-y-4 sm:space-y-6">
-                                    <span className="text-xs font-bold tracking-widest uppercase" style={{ color: tokens.accentPrimary }}>
-                                        Our Philosophy & Heritage
-                                    </span>
-                                    <h2
-                                        style={{ fontFamily: tokens.fontHeading }}
-                                        className={`${isMobile ? 'text-2xl' : 'text-3xl sm:text-4xl'} font-bold tracking-tight`}
-                                    >
-                                        {storyTitle}
-                                    </h2>
-                                    <p
-                                        className={`${isMobile ? 'text-sm' : 'text-base sm:text-lg'} leading-relaxed whitespace-pre-line`}
-                                        style={{ color: tokens.textSecondary }}
-                                    >
-                                        {storyBody}
-                                    </p>
+                                <div className="mx-auto max-w-6xl">
+                                    <div className={`grid gap-8 sm:gap-12 items-center ${aboutData?.founder_image_url ? (isMobile ? 'grid-cols-1' : 'lg:grid-cols-12') : 'max-w-4xl mx-auto text-center'}`}>
+                                        <div className={aboutData?.founder_image_url ? (isMobile ? 'col-span-1 space-y-4' : 'lg:col-span-7 space-y-5') : 'space-y-5'}>
+                                            <span className="text-xs font-bold tracking-widest uppercase inline-block" style={{ color: tokens.accentPrimary }}>
+                                                Our Heritage & Craft
+                                            </span>
+                                            <h2
+                                                style={{ fontFamily: tokens.fontHeading }}
+                                                className={`${isMobile ? 'text-2xl' : 'text-3xl sm:text-4xl'} font-bold tracking-tight leading-tight`}
+                                            >
+                                                {storyTitle}
+                                            </h2>
+                                            {aboutData?.subheading && (
+                                                <p className="text-sm sm:text-base font-medium" style={{ color: tokens.accentPrimary }}>
+                                                    {aboutData.subheading}
+                                                </p>
+                                            )}
+                                            <p
+                                                className={`${isMobile ? 'text-sm' : 'text-base'} leading-relaxed whitespace-pre-line`}
+                                                style={{ color: tokens.textSecondary }}
+                                            >
+                                                {storyBody}
+                                            </p>
+                                        </div>
+
+                                        {aboutData?.founder_image_url && (
+                                            <div className={`${isMobile ? 'col-span-1' : 'lg:col-span-5'} flex flex-col items-center`}>
+                                                <div className={`overflow-hidden border p-2 ${tokens.radiusCard} ${tokens.shadowElevated}`} style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderAccent }}>
+                                                    <img
+                                                        src={aboutData.founder_image_url}
+                                                        alt={aboutData.founder_name || 'Founder'}
+                                                        className={`w-full ${isMobile ? 'h-64' : 'h-80'} object-cover object-top rounded`}
+                                                    />
+                                                    <div className="pt-3 pb-1 px-2 text-center">
+                                                        <h4 style={{ fontFamily: tokens.fontHeading }} className="font-bold text-sm sm:text-base">
+                                                            {aboutData.founder_name || 'Founder'}
+                                                        </h4>
+                                                        <p className="text-xs text-slate-500 mt-0.5">
+                                                            {aboutData.heading?.includes('1959') ? 'Founder · Established 1959' : 'Founder & Master Baker'}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Heritage Stats Strip */}
+                                    {aboutData?.stats_strip && aboutData.stats_strip.length > 0 && (
+                                        <div className={`mt-10 sm:mt-14 pt-8 border-t grid ${isMobile ? 'grid-cols-2 gap-4' : 'grid-cols-2 sm:grid-cols-4 gap-6'} text-center`} style={{ borderColor: tokens.borderSubtle }}>
+                                            {aboutData.stats_strip.map((st, sIdx) => (
+                                                <div key={sIdx} className="space-y-1">
+                                                    <span style={{ fontFamily: tokens.fontHeading, color: tokens.accentPrimary }} className="text-2xl sm:text-3xl font-extrabold block">
+                                                        {st.value}
+                                                    </span>
+                                                    <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                                                        {st.label}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
                             </section>
                         )}
@@ -481,6 +608,182 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                             Inquire Availability
                                                         </button>
                                                     </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </section>
+                        )}
+
+                        {/* PRODUCT SHOWCASE / SPECIALTIES (For Bakery & Dining) */}
+                        {(s === 'Product Showcase' || (productShowcase && productShowcase.categories && productShowcase.categories.length > 0 && !activeSections.includes('Accommodations'))) && productShowcase?.categories && productShowcase.categories.length > 0 && (
+                            <section id="products" className={sectionPad}>
+                                <div className="mx-auto max-w-7xl">
+                                    <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-12 space-y-2">
+                                        <span className="text-xs font-bold tracking-widest uppercase" style={{ color: tokens.accentPrimary }}>
+                                            Artisanal Selection
+                                        </span>
+                                        <h2 style={{ fontFamily: tokens.fontHeading }} className={`${isMobile ? 'text-2xl' : 'text-3xl sm:text-4xl'} font-bold`}>
+                                            {productShowcase.heading || 'Handcrafted Specialties'}
+                                        </h2>
+                                        {productShowcase.subheading && (
+                                            <p className="text-xs sm:text-sm" style={{ color: tokens.textMuted }}>
+                                                {productShowcase.subheading}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    {/* Category Navigation Pills */}
+                                    <div className="flex flex-wrap items-center justify-center gap-2 mb-8 sm:mb-12">
+                                        {productShowcase.categories.map((cat, cIdx) => (
+                                            <button
+                                                key={cIdx}
+                                                type="button"
+                                                onClick={() => setSelectedCategoryIdx(cIdx)}
+                                                className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-full transition-all ${
+                                                    selectedCategoryIdx === cIdx
+                                                        ? `${tokens.buttonPrimaryClass} shadow-md`
+                                                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                                                }`}
+                                            >
+                                                {cat.category_name}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    {/* Active Category Spotlight */}
+                                    {productShowcase.categories[selectedCategoryIdx] && (
+                                        <div className={`grid gap-8 ${isMobile ? 'grid-cols-1' : 'lg:grid-cols-12'} items-start`}>
+                                            {/* Category Photo & Description */}
+                                            <div className={`${isMobile ? 'col-span-1' : 'lg:col-span-5'} space-y-4`}>
+                                                {productShowcase.categories[selectedCategoryIdx].image_url ? (
+                                                    <div className={`overflow-hidden border ${tokens.radiusCard} ${tokens.shadowElevated}`} style={{ borderColor: tokens.borderAccent }}>
+                                                        <img
+                                                            src={productShowcase.categories[selectedCategoryIdx].image_url!}
+                                                            alt={productShowcase.categories[selectedCategoryIdx].category_name}
+                                                            className={`w-full ${isMobile ? 'h-52' : 'h-72'} object-cover`}
+                                                        />
+                                                    </div>
+                                                ) : null}
+
+                                                <div className={`p-5 border ${tokens.radiusCard}`} style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}>
+                                                    <div className="flex items-center justify-between mb-2">
+                                                        <h3 style={{ fontFamily: tokens.fontHeading }} className="font-bold text-lg">
+                                                            {productShowcase.categories[selectedCategoryIdx].category_name}
+                                                        </h3>
+                                                        {productShowcase.categories[selectedCategoryIdx].badge && (
+                                                            <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-medium ${tokens.badgeClass}`}>
+                                                                {productShowcase.categories[selectedCategoryIdx].badge}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <p className="text-xs sm:text-sm leading-relaxed" style={{ color: tokens.textSecondary }}>
+                                                        {productShowcase.categories[selectedCategoryIdx].description}
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            {/* Item Cards List */}
+                                            <div className={`${isMobile ? 'col-span-1' : 'lg:col-span-7'} space-y-3.5`}>
+                                                {productShowcase.categories[selectedCategoryIdx].items?.map((item, iIdx) => (
+                                                    <div
+                                                        key={iIdx}
+                                                        className={`p-4 sm:p-5 border transition-all hover:shadow-sm ${tokens.radiusCard}`}
+                                                        style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}
+                                                    >
+                                                        <div className="flex items-start justify-between gap-3">
+                                                            <div className="min-w-0">
+                                                                <h4 style={{ fontFamily: tokens.fontHeading }} className="font-bold text-sm sm:text-base">
+                                                                    {item.name}
+                                                                </h4>
+                                                                {item.desc && (
+                                                                    <p className="text-xs sm:text-sm mt-1 leading-relaxed" style={{ color: tokens.textSecondary }}>
+                                                                        {item.desc}
+                                                                    </p>
+                                                                )}
+                                                            </div>
+                                                            {item.price && (
+                                                                <span className="font-bold text-sm sm:text-base shrink-0" style={{ color: tokens.accentPrimary }}>
+                                                                    {item.price}
+                                                                </span>
+                                                            )}
+                                                        </div>
+
+                                                        {item.egg_status && (
+                                                            <div className="mt-2.5 flex items-center gap-2">
+                                                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                                                    <span>🟢</span> {item.egg_status}
+                                                                </span>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </section>
+                        )}
+
+                        {/* BRANCH LOCATIONS */}
+                        {(s === 'Branches' || (branches.length > 0 && s === 'Location & Transit')) && branches.length > 0 && (
+                            <section id="branches" className={sectionPad} style={{ backgroundColor: tokens.bgAlt }}>
+                                <div className="mx-auto max-w-7xl">
+                                    <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-12 space-y-2">
+                                        <span className="text-xs font-bold tracking-widest uppercase" style={{ color: tokens.accentPrimary }}>
+                                            Visit Us In {project.city}
+                                        </span>
+                                        <h2 style={{ fontFamily: tokens.fontHeading }} className={`${isMobile ? 'text-2xl' : 'text-3xl sm:text-4xl'} font-bold`}>
+                                            Our Bakery Outlets & Branches
+                                        </h2>
+                                        <p className="text-xs sm:text-sm" style={{ color: tokens.textMuted }}>
+                                            Fresh daily bakes available across three convenient Kolhapur locations.
+                                        </p>
+                                    </div>
+
+                                    <div className={`grid ${isMobile ? 'grid-cols-1 gap-4' : 'grid-cols-1 md:grid-cols-3 gap-6'}`}>
+                                        {branches.map((br, bIdx) => (
+                                            <div
+                                                key={bIdx}
+                                                className={`p-6 border flex flex-col justify-between transition-all hover:shadow-md ${tokens.radiusCard}`}
+                                                style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}
+                                            >
+                                                <div className="space-y-3">
+                                                    {br.badge && (
+                                                        <span className={`text-[10px] uppercase tracking-wider font-semibold px-2.5 py-0.5 rounded-full inline-block ${tokens.badgeClass}`}>
+                                                            {br.badge}
+                                                        </span>
+                                                    )}
+                                                    <h3 style={{ fontFamily: tokens.fontHeading }} className="font-bold text-lg">
+                                                        {br.name}
+                                                    </h3>
+                                                    <p className="text-xs sm:text-sm leading-relaxed" style={{ color: tokens.textSecondary }}>
+                                                        📍 {br.address}
+                                                    </p>
+                                                    {br.hours && (
+                                                        <p className="text-xs text-slate-500 flex items-center gap-1.5">
+                                                            <span>🕒</span> {br.hours}
+                                                        </p>
+                                                    )}
+                                                    {br.phone && (
+                                                        <p className="text-xs font-medium" style={{ color: tokens.accentPrimary }}>
+                                                            📞 <a href={`tel:${br.phone.replace(/[^0-9+]/g, '')}`} className="hover:underline">{br.phone}</a>
+                                                        </p>
+                                                    )}
+                                                </div>
+
+                                                <div className="pt-4 mt-4 border-t" style={{ borderColor: tokens.borderSubtle }}>
+                                                    <a
+                                                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${project.name} ${br.name} ${br.address}`)}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="text-xs font-semibold underline inline-flex items-center gap-1"
+                                                        style={{ color: tokens.accentPrimary }}
+                                                    >
+                                                        <span>Directions in Google Maps</span>
+                                                        <span>↗</span>
+                                                    </a>
                                                 </div>
                                             </div>
                                         ))}
@@ -1023,24 +1326,37 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
             {/* PUBLIC FOOTER */}
             <footer className={`mt-14 sm:mt-20 px-6 py-10 sm:px-8 sm:py-12 ${tokens.footerClass}`}>
                 <div className={`mx-auto max-w-7xl flex ${isMobile ? 'flex-col text-center gap-6' : 'flex-col md:flex-row items-center justify-between gap-6'} text-xs`}>
-                    <div>
-                        <span style={{ fontFamily: tokens.fontHeading }} className="text-lg sm:text-xl font-bold block mb-1">
-                            {project.name}
-                        </span>
-                        <p className="text-slate-400">
-                            {[project.city, project.category].filter(Boolean).join(' · ')}
-                        </p>
+                    <div className="flex items-center gap-3">
+                        {logoUrl && (
+                            <img
+                                src={logoUrl}
+                                alt={brandName}
+                                className="h-9 w-auto max-w-[130px] object-contain rounded brightness-110"
+                            />
+                        )}
+                        <div>
+                            <span style={{ fontFamily: tokens.fontHeading }} className="text-lg sm:text-xl font-bold block mb-0.5">
+                                {brandName}
+                            </span>
+                            <p className="text-slate-400">
+                                {[project.city, project.category].filter(Boolean).join(' · ')}
+                            </p>
+                        </div>
                     </div>
 
                     <div className={`flex flex-wrap items-center justify-center gap-5 text-slate-300`}>
                         <a href="#story" className="hover:underline">Story</a>
-                        <a href="#offerings" className="hover:underline">Accommodations</a>
+                        {(productShowcase?.categories || activeSections.includes('Product Showcase')) && (
+                            <a href="#products" className="hover:underline">Specialties</a>
+                        )}
+                        {branches.length > 0 && <a href="#branches" className="hover:underline">Branches</a>}
                         {galleryItems.length > 0 && <a href="#gallery" className="hover:underline">Gallery</a>}
+                        {faqs.length > 0 && <a href="#faqs" className="hover:underline">FAQs</a>}
                         <a href="#contact" className="hover:underline">Contact</a>
                     </div>
 
                     <div className={`${isMobile ? 'text-center' : 'text-center md:text-right'} text-slate-400 space-y-1`}>
-                        <p>© {new Date().getFullYear()} {project.name}. All rights reserved.</p>
+                        <p>© {new Date().getFullYear()} {brandName}. All rights reserved.</p>
                     </div>
                 </div>
             </footer>

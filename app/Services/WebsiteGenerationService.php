@@ -243,7 +243,7 @@ class WebsiteGenerationService
                 'url' => $img['url'],
                 'title' => $img['title'] ?: "{$name} - View " . ($index + 1),
                 'category' => $img['category'],
-                'caption' => "Captured from verified property documentation.",
+                'caption' => "Submitted property image.",
             ];
         }
 
@@ -252,7 +252,7 @@ class WebsiteGenerationService
             'hidden' => [],
             'headline' => $name,
             'subheadline' => $desc,
-            'hero_badge' => !empty($category) ? "Verified {$category} in {$city}" : "Serving {$city}",
+            'hero_badge' => !empty($category) ? "{$category} in {$city}" : "Serving {$city}",
             'hero_image' => $heroImage,
             'cta' => !empty($facts['phone']) ? 'Call for Reservations' : 'Inquire Directly',
             'phone' => $facts['phone'] ?? null,
@@ -368,7 +368,7 @@ PROMPT;
     protected function buildCategoryOfferings(string $categoryKey, string $category, string $city, array $imageAssets): array
     {
         $offerings = [];
-        $desc = !empty($category) ? "Verified {$category} provided to clients and guests in {$city}." : "Dedicated business services in {$city}.";
+        $desc = !empty($category) ? "{$category} in {$city}." : "Business services in {$city}.";
 
         // If genuine visual catalogue assets were extracted from documentation, ground offerings in them
         $roomOrShowcaseImages = array_values(array_filter($imageAssets, fn($img) => $img['category'] === 'room_photo' || $img['category'] === 'hero_photo' || $img['category'] === 'gallery_photo'));
@@ -377,9 +377,9 @@ PROMPT;
             foreach (array_slice($roomOrShowcaseImages, 0, 3) as $idx => $img) {
                 $offerings[] = [
                     'title' => $img['title'] ?: ($category ? "{$category} Feature " . ($idx + 1) : "Feature " . ($idx + 1)),
-                    'desc' => "Visual documentation verified from official property records in {$city}.",
-                    'badge' => 'Verified Reference',
-                    'features' => ["Located in {$city}", "Verified {$category}"],
+                    'desc' => "Image from submitted business materials in {$city}.",
+                    'badge' => 'Property Image',
+                    'features' => array_values(array_filter(["Located in {$city}", $category ?: null])),
                     'image' => $img['url'],
                 ];
             }
@@ -389,7 +389,7 @@ PROMPT;
                 'title' => "{$catLabel} Offerings",
                 'desc' => $desc,
                 'badge' => 'Direct Service',
-                'features' => ["Serving {$city}", "Verified {$catLabel}"],
+                'features' => ["Serving {$city}", $catLabel],
                 'image' => null,
             ];
         }

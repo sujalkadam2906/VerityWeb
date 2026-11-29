@@ -111,13 +111,13 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
     const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
     const headline = project.sections_data?.headline || project.name;
-    const subheadline = project.sections_data?.subheadline || project.description || `Dedicated to providing authentic hospitality in ${project.city}.`;
-    const heroBadge = project.sections_data?.hero_badge || `Verified ${project.category || 'Establishment'} · ${project.city}`;
+    const subheadline = project.sections_data?.subheadline || project.description || (project.city ? `Located in ${project.city}.` : '');
+    const heroBadge = project.sections_data?.hero_badge || [project.category, project.city].filter(Boolean).join(' · ');
     const heroImage = project.sections_data?.hero_image || (project.image_assets && project.image_assets.length > 0 ? project.image_assets[0].url : null);
     const cta = project.sections_data?.cta || (project.phone ? 'Call to Inquire' : 'Contact Us');
 
-    const storyTitle = project.sections_data?.story_title || project.sections_data?.story_headline || `The Story of ${project.name}`;
-    const storyBody = project.sections_data?.story_body || project.sections_data?.story_text || project.description || `Serving ${project.city} with verified excellence and dedicated guest care.`;
+    const storyTitle = project.sections_data?.story_title || project.sections_data?.story_headline || `About ${project.name}`;
+    const storyBody = project.sections_data?.story_body || project.sections_data?.story_text || project.description || (project.city ? `Located in ${project.city}.` : '');
 
     const offerings = project.sections_data?.offerings || project.sections_data?.services || [];
     const amenities = project.sections_data?.amenities || [];
@@ -128,6 +128,11 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
     const address = project.sections_data?.address || project.address;
     const phone = project.sections_data?.phone || project.phone;
     const operatingHours = project.sections_data?.operating_hours;
+    const formattedAddress = address
+        ? (project.city && address.toLowerCase().includes(project.city.toLowerCase())
+            ? address
+            : `${address}, ${project.city}`)
+        : project.city;
 
     const orderedSections = project.sections_data?.sections || [
         'Hero',
@@ -175,18 +180,6 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
             }}
         >
             <Head title={`${project.name} | ${project.city}`} />
-
-            {/* Top VerityWeb Verification Banner */}
-            <header className="flex flex-wrap items-center justify-between gap-2 bg-[#111827] px-4 py-2 text-xs text-white sm:px-6">
-                <div className="flex items-center gap-2">
-                    <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                    <span className="font-medium tracking-wide">Official Verified Website</span>
-                </div>
-                <div className="flex items-center gap-2 text-slate-300 text-[11px]">
-                    <span className="hidden sm:inline">Ground-Truth Verified by</span>
-                    <span className="font-semibold text-white tracking-wider">VerityWeb</span>
-                </div>
-            </header>
 
             {/* Business Website Navigation Bar */}
             <nav className={`sticky top-0 z-40 transition-all ${tokens.navClass}`}>
@@ -378,7 +371,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                 <div className={`flex flex-col items-center justify-center ${isMobile ? 'h-52' : 'h-80 sm:h-96'} p-6 text-center border ${tokens.radiusCard}`} style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}>
                                                     <span className="text-3xl mb-2">🏛️</span>
                                                     <h3 style={{ fontFamily: tokens.fontHeading }} className="text-lg font-bold">{project.name}</h3>
-                                                    <p className="text-xs mt-1" style={{ color: tokens.textMuted }}>{project.city} · Verified Establishment</p>
+                                                    <p className="text-xs mt-1" style={{ color: tokens.textMuted }}>{[project.city, project.category].filter(Boolean).join(' · ')}</p>
                                                 </div>
                                             )}
                                         </div>
@@ -406,11 +399,6 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                     >
                                         {storyBody}
                                     </p>
-                                    <div className="pt-2 flex items-center justify-center gap-2 text-xs font-semibold" style={{ color: tokens.accentPrimary }}>
-                                        <span>✦</span>
-                                        <span>Grounded in Verified Business Records</span>
-                                        <span>✦</span>
-                                    </div>
                                 </div>
                             </section>
                         )}
@@ -429,7 +417,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                             </h2>
                                         </div>
                                         <p className="text-xs sm:text-sm max-w-md" style={{ color: tokens.textMuted }}>
-                                            Thoughtfully crafted rooms and services maintained to exacting standards of quality and comfort.
+                                            {project.category ? `${project.category} details provided for ${project.name}.` : `Details provided for ${project.name}.`}
                                         </p>
                                     </div>
 
@@ -451,7 +439,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                 ) : (
                                                     <div className="h-28 w-full flex items-center justify-center" style={{ backgroundColor: tokens.bgAlt }}>
                                                         <span className="text-xs uppercase font-mono tracking-wider font-semibold" style={{ color: tokens.accentPrimary }}>
-                                                            {item.badge || 'Verified Option'}
+                                                            {item.badge || project.category || 'Overview'}
                                                         </span>
                                                     </div>
                                                 )}
@@ -556,7 +544,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                             </h2>
                                         </div>
                                         <p className="text-xs sm:text-sm max-w-md" style={{ color: tokens.textMuted }}>
-                                            Authentic imagery extracted directly from verified property profiles and architectural catalogues.
+                                            Images from submitted property materials.
                                         </p>
                                     </div>
 
@@ -697,7 +685,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                             </h2>
                                         </div>
                                         <p className="text-xs sm:text-sm max-w-md" style={{ color: tokens.textMuted }}>
-                                            {address ? `${address}, ${project.city}` : project.city}
+                                            {formattedAddress}
                                         </p>
                                     </div>
 
@@ -746,7 +734,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                 We Look Forward to Your Visit
                                             </h2>
                                             <p className="text-xs sm:text-sm leading-relaxed" style={{ color: tokens.textSecondary }}>
-                                                Conveniently situated in {project.city}. Reach out directly for reservations, event bookings, or personal inquiries.
+                                                Located in {project.city}. Use the contact details below for direct inquiries.
                                             </p>
 
                                             <div className="space-y-4 pt-2 text-xs sm:text-sm">
@@ -755,7 +743,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                         <span className="text-lg shrink-0">📍</span>
                                                         <div>
                                                             <p className="font-semibold">Address</p>
-                                                            <p style={{ color: tokens.textSecondary }}>{address}, {project.city}</p>
+                                                            <p style={{ color: tokens.textSecondary }}>{formattedAddress}</p>
                                                             <a
                                                                 href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${project.name} ${address} ${project.city}`)}`}
                                                                 target="_blank"
@@ -810,7 +798,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                     Direct Guest Inquiry
                                                 </h3>
                                                 <p className="text-xs mb-5" style={{ color: tokens.textMuted }}>
-                                                    Send your inquiry directly to {project.name}. Our front desk responds promptly.
+                                                    Send a direct inquiry message to {project.name}.
                                                 </p>
 
                                                 {inquirySubmitted ? (
@@ -911,7 +899,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                         <div className="p-3 text-center text-white bg-black/80">
                             <p className="text-sm font-semibold">{galleryItems[lightboxIndex].title || galleryItems[lightboxIndex].file_name}</p>
                             <p className="text-[11px] text-white/60 mt-0.5">
-                                Image {lightboxIndex + 1} of {galleryItems.length} · Extracted from verified catalogue
+                                Image {lightboxIndex + 1} of {galleryItems.length}
                             </p>
                         </div>
 
@@ -961,7 +949,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                             Inquire with {project.name}
                         </h3>
                         <p className="text-xs mb-5" style={{ color: tokens.textMuted }}>
-                            Submit your stay dates or inquiry details. Our team is at your service.
+                            Submit your inquiry details for {project.name}.
                         </p>
 
                         {inquirySubmitted ? (
@@ -1040,7 +1028,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                             {project.name}
                         </span>
                         <p className="text-slate-400">
-                            {project.city} · Verified {project.category}
+                            {[project.city, project.category].filter(Boolean).join(' · ')}
                         </p>
                     </div>
 
@@ -1053,9 +1041,6 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
 
                     <div className={`${isMobile ? 'text-center' : 'text-center md:text-right'} text-slate-400 space-y-1`}>
                         <p>© {new Date().getFullYear()} {project.name}. All rights reserved.</p>
-                        <p className="text-[11px] text-slate-500">
-                            Grounded & Hosted on <strong>VerityWeb</strong>
-                        </p>
                     </div>
                 </div>
             </footer>

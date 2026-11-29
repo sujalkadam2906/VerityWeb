@@ -651,4 +651,46 @@ class WebsiteEngine2Test extends TestCase
         $project->refresh();
         $this->assertEquals('bold-contemporary', $project->theme_settings['theme']);
     }
+
+    /**
+     * Generated website content must never emit unsupported official/verified claims.
+     */
+    public function test_generated_website_omits_unsupported_verification_claims(): void
+    {
+        $user = User::factory()->create();
+        $project = BusinessProject::create([
+            'user_id' => $user->id,
+            'name' => 'Hotel Impression Lodging Deluxe',
+            'city' => 'Kolhapur',
+            'category' => 'Lodging & Hotel',
+            'address' => '1st Floor, C Wing, Mahalaxmi Chambers, Kolhapur 416001',
+            'phone' => '+91 231 266 0874',
+            'slug' => 'hotel-impression-no-claims-test',
+            'status' => 'ready_to_edit',
+        ]);
+
+        BusinessEvidence::create([
+            'business_project_id' => $project->id,
+            'file_name' => 'lobby.jpg',
+            'file_type' => 'image',
+            'file_path' => "evidence/{$project->id}/lobby.jpg",
+            'mime_type' => 'image/jpeg',
+            'metadata' => [
+                'category' => 'gallery_photo',
+                'title' => 'Front Exterior',
+            ],
+        ]);
+
+        $service = app(\App\Services\WebsiteGenerationService::class);
+        $sections = $service->generateWebsite($project);
+
+        $serialized = json_encode($sections);
+        $this->assertStringNotContainsString('Official Verified', $serialized);
+        $this->assertStringNotContainsString('Ground-Truth Verified', $serialized);
+        $this->assertStringNotContainsString('official property records', $serialized);
+        $this->assertStringNotContainsString('Verified Reference', $serialized);
+        $this->assertStringNotContainsString('Verified Lodging & Hotel', $serialized);
+        $this->assertStringNotContainsString('verified property documentation', $serialized);
+        $this->assertNull($sections['operating_hours']);
+    }
 }

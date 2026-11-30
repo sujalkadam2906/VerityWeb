@@ -268,43 +268,43 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                     {/* Desktop Menu: Shown on large screens, collapsed to hamburger on tablet & mobile */}
                     <div className={`${isMobile ? 'hidden' : 'hidden lg:flex'} items-center gap-6 text-sm font-medium`}>
                         {activeSections.includes('Story') && (
-                            <a href="#story" className="transition-opacity hover:opacity-70">
+                            <a href="#story" className="transition-all duration-150 opacity-80 hover:opacity-100 hover:underline underline-offset-4">
                                 Story
                             </a>
                         )}
                         {(productShowcase?.categories || activeSections.includes('Product Showcase')) && (
-                            <a href="#products" className="transition-opacity hover:opacity-70">
+                            <a href="#products" className="transition-all duration-150 opacity-80 hover:opacity-100 hover:underline underline-offset-4">
                                 Specialties
                             </a>
                         )}
                         {(activeSections.includes('Accommodations') || activeSections.includes('Services') || activeSections.includes('Offerings')) && !productShowcase && (
-                            <a href="#offerings" className="transition-opacity hover:opacity-70">
+                            <a href="#offerings" className="transition-all duration-150 opacity-80 hover:opacity-100 hover:underline underline-offset-4">
                                 {project.category.toLowerCase().includes('hotel') || project.category.toLowerCase().includes('lodg') ? 'Accommodations' : 'Offerings'}
                             </a>
                         )}
                         {branches.length > 0 && (
-                            <a href="#branches" className="transition-opacity hover:opacity-70">
+                            <a href="#branches" className="transition-all duration-150 opacity-80 hover:opacity-100 hover:underline underline-offset-4">
                                 Branches
                             </a>
                         )}
                         {activeSections.includes('Amenities') && amenities.length > 0 && (
-                            <a href="#amenities" className="transition-opacity hover:opacity-70">
+                            <a href="#amenities" className="transition-all duration-150 opacity-80 hover:opacity-100 hover:underline underline-offset-4">
                                 Amenities
                             </a>
                         )}
                         {activeSections.includes('Gallery') && galleryItems.length > 0 && (
-                            <a href="#gallery" className="transition-opacity hover:opacity-70">
+                            <a href="#gallery" className="transition-all duration-150 opacity-80 hover:opacity-100 hover:underline underline-offset-4">
                                 Gallery
                             </a>
                         )}
                         {activeSections.includes('FAQs') && faqs.length > 0 && (
-                            <a href="#faqs" className="transition-opacity hover:opacity-70">
+                            <a href="#faqs" className="transition-all duration-150 opacity-80 hover:opacity-100 hover:underline underline-offset-4">
                                 FAQs
                             </a>
                         )}
                         <a
                             href="#contact"
-                            className={`px-5 py-2 text-xs font-semibold ${tokens.buttonPrimaryClass} ${tokens.radiusButton}`}
+                            className={`px-5 py-2 text-xs font-semibold shadow-xs transition-transform duration-150 active:scale-95 ${tokens.buttonPrimaryClass} ${tokens.radiusButton}`}
                         >
                             Contact
                         </a>
@@ -330,51 +330,53 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                 {/* Mobile Drawer */}
                 {mobileNavOpen && (
                     <div
-                        className={`${isMobile ? 'block' : 'lg:hidden'} border-t px-5 py-4 space-y-3 shadow-lg transition-all animate-in fade-in duration-150`}
+                        className={`${isMobile ? 'block' : 'lg:hidden'} border-t px-4 py-3 space-y-1.5 shadow-lg transition-all animate-in fade-in duration-150`}
                         style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}
                     >
                         {activeSections.includes('Story') && (
-                            <a href="#story" onClick={() => setMobileNavOpen(false)} className="block py-2 text-sm font-medium hover:opacity-70">
+                            <a href="#story" onClick={() => setMobileNavOpen(false)} className="block px-3 py-2 text-sm font-medium rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10">
                                 Story
                             </a>
                         )}
                         {(productShowcase?.categories || activeSections.includes('Product Showcase')) && (
-                            <a href="#products" onClick={() => setMobileNavOpen(false)} className="block py-2 text-sm font-medium hover:opacity-70">
+                            <a href="#products" onClick={() => setMobileNavOpen(false)} className="block px-3 py-2 text-sm font-medium rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10">
                                 Specialties
                             </a>
                         )}
                         {(activeSections.includes('Accommodations') || activeSections.includes('Services') || activeSections.includes('Offerings')) && !productShowcase && (
-                            <a href="#offerings" onClick={() => setMobileNavOpen(false)} className="block py-2 text-sm font-medium hover:opacity-70">
+                            <a href="#offerings" onClick={() => setMobileNavOpen(false)} className="block px-3 py-2 text-sm font-medium rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10">
                                 {project.category.toLowerCase().includes('hotel') || project.category.toLowerCase().includes('lodg') ? 'Accommodations' : 'Offerings'}
                             </a>
                         )}
                         {branches.length > 0 && (
-                            <a href="#branches" onClick={() => setMobileNavOpen(false)} className="block py-2 text-sm font-medium hover:opacity-70">
+                            <a href="#branches" onClick={() => setMobileNavOpen(false)} className="block px-3 py-2 text-sm font-medium rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10">
                                 Branches
                             </a>
                         )}
                         {activeSections.includes('Amenities') && amenities.length > 0 && (
-                            <a href="#amenities" onClick={() => setMobileNavOpen(false)} className="block py-2 text-sm font-medium hover:opacity-70">
+                            <a href="#amenities" onClick={() => setMobileNavOpen(false)} className="block px-3 py-2 text-sm font-medium rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10">
                                 Amenities
                             </a>
                         )}
                         {activeSections.includes('Gallery') && galleryItems.length > 0 && (
-                            <a href="#gallery" onClick={() => setMobileNavOpen(false)} className="block py-2 text-sm font-medium hover:opacity-70">
+                            <a href="#gallery" onClick={() => setMobileNavOpen(false)} className="block px-3 py-2 text-sm font-medium rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10">
                                 Photo Gallery
                             </a>
                         )}
                         {activeSections.includes('FAQs') && faqs.length > 0 && (
-                            <a href="#faqs" onClick={() => setMobileNavOpen(false)} className="block py-2 text-sm font-medium hover:opacity-70">
+                            <a href="#faqs" onClick={() => setMobileNavOpen(false)} className="block px-3 py-2 text-sm font-medium rounded-md transition-colors hover:bg-black/5 dark:hover:bg-white/10">
                                 FAQs
                             </a>
                         )}
-                        <a
-                            href="#contact"
-                            onClick={() => setMobileNavOpen(false)}
-                            className={`block text-center py-2.5 text-xs font-semibold ${tokens.buttonPrimaryClass} ${tokens.radiusButton}`}
-                        >
-                            Contact
-                        </a>
+                        <div className="pt-2">
+                            <a
+                                href="#contact"
+                                onClick={() => setMobileNavOpen(false)}
+                                className={`block text-center py-2.5 text-xs font-semibold shadow-xs transition-transform duration-150 active:scale-95 ${tokens.buttonPrimaryClass} ${tokens.radiusButton}`}
+                            >
+                                Contact
+                            </a>
+                        </div>
                     </div>
                 )}
             </nav>
@@ -390,22 +392,22 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                     <div className={`grid gap-8 ${isMobile ? 'grid-cols-1' : 'lg:grid-cols-12 lg:items-center'}`}>
                                         <div className={`${isMobile ? 'col-span-1 space-y-4 text-center sm:text-left' : 'lg:col-span-7 space-y-6'}`}>
                                             <div
-                                                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium"
+                                                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold tracking-wide uppercase shadow-xs"
                                                 style={{ backgroundColor: tokens.accentSoft, color: tokens.accentPrimary, border: `1px solid ${tokens.borderAccent}` }}
                                             >
-                                                <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: tokens.accentPrimary }} />
+                                                <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ backgroundColor: tokens.accentPrimary }} />
                                                 <span>{heroBadge}</span>
                                             </div>
 
                                             <h1
                                                 style={{ fontFamily: tokens.fontHeading }}
-                                                className={`${isMobile ? 'text-3xl' : 'text-4xl sm:text-5xl lg:text-6xl'} font-bold tracking-tight leading-[1.12]`}
+                                                className={`${isMobile ? 'text-3xl' : 'text-4xl sm:text-5xl lg:text-6xl'} font-bold tracking-tight leading-[1.14] [text-wrap:balance]`}
                                             >
                                                 {headline}
                                             </h1>
 
                                             <p
-                                                className={`${isMobile ? 'text-sm' : 'text-base sm:text-lg'} leading-relaxed max-w-2xl`}
+                                                className={`${isMobile ? 'text-sm' : 'text-base sm:text-lg'} leading-relaxed max-w-2xl [text-wrap:pretty]`}
                                                 style={{ color: tokens.textSecondary }}
                                             >
                                                 {subheadline}
@@ -415,7 +417,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                 {phone ? (
                                                     <a
                                                         href={`tel:${phone.replace(/[^0-9+]/g, '')}`}
-                                                        className={`inline-flex items-center justify-center gap-2.5 px-7 py-3.5 text-sm font-semibold ${isMobile ? 'w-full' : ''} ${tokens.buttonPrimaryClass} ${tokens.radiusButton}`}
+                                                        className={`inline-flex items-center justify-center gap-2.5 px-7 py-3.5 text-sm font-semibold shadow-sm hover:shadow transition-all duration-150 active:scale-[0.98] ${isMobile ? 'w-full' : ''} ${tokens.buttonPrimaryClass} ${tokens.radiusButton}`}
                                                     >
                                                         <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
@@ -426,7 +428,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                     <button
                                                         type="button"
                                                         onClick={() => setInquiryOpen(true)}
-                                                        className={`inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-semibold ${isMobile ? 'w-full' : ''} ${tokens.buttonPrimaryClass} ${tokens.radiusButton}`}
+                                                        className={`inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-semibold shadow-sm hover:shadow transition-all duration-150 active:scale-[0.98] ${isMobile ? 'w-full' : ''} ${tokens.buttonPrimaryClass} ${tokens.radiusButton}`}
                                                     >
                                                         <span>{cta}</span>
                                                     </button>
@@ -434,7 +436,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
 
                                                 <a
                                                     href={productShowcase?.categories ? '#products' : '#offerings'}
-                                                    className={`inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-medium ${isMobile ? 'w-full' : ''} ${tokens.buttonSecondaryClass} ${tokens.radiusButton}`}
+                                                    className={`inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-medium transition-all duration-150 active:scale-[0.98] ${isMobile ? 'w-full' : ''} ${tokens.buttonSecondaryClass} ${tokens.radiusButton}`}
                                                 >
                                                     <span>
                                                         {productShowcase?.categories
@@ -449,7 +451,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
 
                                             {address && (
                                                 <div className="flex items-center justify-center sm:justify-start gap-2 text-xs pt-2" style={{ color: tokens.textMuted }}>
-                                                    <svg className="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <svg className="w-4 h-4 shrink-0" style={{ color: tokens.accentPrimary }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                                                     </svg>
@@ -521,7 +523,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                         <h4 style={{ fontFamily: tokens.fontHeading }} className="font-bold text-sm sm:text-base">
                                                             {aboutData.founder_name || 'Founder'}
                                                         </h4>
-                                                        <p className="text-xs text-slate-500 mt-0.5">
+                                                        <p className="text-xs mt-0.5" style={{ color: tokens.textMuted }}>
                                                             {foundedYear ? `Founder · Established ${foundedYear}` : 'Founder'}
                                                         </p>
                                                     </div>
@@ -538,7 +540,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                     <span style={{ fontFamily: tokens.fontHeading, color: tokens.accentPrimary }} className="text-2xl sm:text-3xl font-extrabold block">
                                                         {st.value}
                                                     </span>
-                                                    <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                                                    <span className="text-xs font-medium uppercase tracking-wider" style={{ color: tokens.textMuted }}>
                                                         {st.label}
                                                     </span>
                                                 </div>
@@ -571,10 +573,10 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                         {offerings.map((item, idx) => (
                                             <div
                                                 key={idx}
-                                                className={`flex flex-col overflow-hidden transition-all duration-300 hover:-translate-y-1 ${tokens.cardClass} ${tokens.radiusCard}`}
+                                                className={`flex flex-col h-full overflow-hidden transition-all duration-300 hover:-translate-y-1 ${tokens.cardClass} ${tokens.radiusCard}`}
                                             >
                                                 {item.image ? (
-                                                    <div className={`${isMobile ? 'h-44' : 'h-56'} w-full overflow-hidden bg-slate-100`}>
+                                                    <div className={`${isMobile ? 'h-44' : 'h-56'} w-full overflow-hidden`} style={{ backgroundColor: tokens.bgAlt }}>
                                                         <img
                                                             src={item.image}
                                                             alt={item.title}
@@ -597,7 +599,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                                 {item.title}
                                                             </h3>
                                                             {item.badge && (
-                                                                <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-medium ${tokens.badgeClass}`}>
+                                                                <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-medium shrink-0 ${tokens.badgeClass}`}>
                                                                     {item.badge}
                                                                 </span>
                                                             )}
@@ -610,7 +612,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                             <ul className="mt-4 space-y-2 border-t pt-4 text-xs" style={{ borderColor: tokens.borderSubtle, color: tokens.textMuted }}>
                                                                 {item.features.map((feat, fIdx) => (
                                                                     <li key={fIdx} className="flex items-center gap-2">
-                                                                        <span className="text-emerald-600 font-bold">✓</span>
+                                                                        <span className="text-emerald-500 font-bold">✓</span>
                                                                         <span>{feat}</span>
                                                                     </li>
                                                                 ))}
@@ -622,7 +624,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                         <button
                                                             type="button"
                                                             onClick={() => setInquiryOpen(true)}
-                                                            className={`w-full py-2.5 text-xs font-semibold ${tokens.buttonSecondaryClass} ${tokens.radiusButton}`}
+                                                            className={`w-full py-2.5 text-xs font-semibold transition-transform duration-150 active:scale-[0.98] ${tokens.buttonSecondaryClass} ${tokens.radiusButton}`}
                                                         >
                                                             Inquire Availability
                                                         </button>
@@ -660,11 +662,20 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                 key={cIdx}
                                                 type="button"
                                                 onClick={() => setSelectedCategoryIdx(cIdx)}
-                                                className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-full transition-all ${
+                                                className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-full border transition-all duration-150 active:scale-95 ${
                                                     selectedCategoryIdx === cIdx
                                                         ? `${tokens.buttonPrimaryClass} shadow-md`
-                                                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                                                        : 'hover:opacity-80'
                                                 }`}
+                                                style={
+                                                    selectedCategoryIdx !== cIdx
+                                                        ? {
+                                                              backgroundColor: tokens.bgSurface,
+                                                              borderColor: tokens.borderSubtle,
+                                                              color: tokens.textSecondary,
+                                                          }
+                                                        : undefined
+                                                }
                                             >
                                                 {cat.category_name}
                                             </button>
@@ -731,8 +742,16 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
 
                                                         {item.egg_status && (
                                                             <div className="mt-2.5 flex items-center gap-2">
-                                                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                                                                    <span>🟢</span> {item.egg_status}
+                                                                <span
+                                                                    className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border"
+                                                                    style={{
+                                                                        backgroundColor: tokens.accentSoft,
+                                                                        color: tokens.accentPrimary,
+                                                                        borderColor: tokens.borderAccent,
+                                                                    }}
+                                                                >
+                                                                    <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: tokens.accentPrimary }} />
+                                                                    {item.egg_status}
                                                                 </span>
                                                             </div>
                                                         )}
@@ -767,7 +786,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                         {branches.map((br, bIdx) => (
                                             <div
                                                 key={bIdx}
-                                                className={`p-6 border flex flex-col justify-between transition-all hover:shadow-md ${tokens.radiusCard}`}
+                                                className={`p-6 border flex flex-col justify-between h-full transition-all hover:shadow-md ${tokens.radiusCard}`}
                                                 style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}
                                             >
                                                 <div className="space-y-3">
@@ -783,7 +802,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                         📍 {br.address}
                                                     </p>
                                                     {br.hours && (
-                                                        <p className="text-xs text-slate-500 flex items-center gap-1.5">
+                                                        <p className="text-xs flex items-center gap-1.5" style={{ color: tokens.textMuted }}>
                                                             <span>🕒</span> {br.hours}
                                                         </p>
                                                     )}
@@ -799,11 +818,11 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                         href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${project.name} ${br.name} ${br.address}`)}`}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
-                                                        className="text-xs font-semibold underline inline-flex items-center gap-1"
+                                                        className="text-xs font-semibold inline-flex items-center gap-1.5 transition-colors hover:underline"
                                                         style={{ color: tokens.accentPrimary }}
                                                     >
                                                         <span>Directions in Google Maps</span>
-                                                        <span>↗</span>
+                                                        <span className="transition-transform group-hover:translate-x-0.5">↗</span>
                                                     </a>
                                                 </div>
                                             </div>
@@ -880,7 +899,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                 className={`group relative cursor-pointer overflow-hidden border ${tokens.radiusCard} shadow-sm transition-all duration-300 hover:shadow-lg`}
                                                 style={{ borderColor: tokens.borderSubtle }}
                                             >
-                                                <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
+                                                <div className="aspect-[4/3] w-full overflow-hidden" style={{ backgroundColor: tokens.bgAlt }}>
                                                     <img
                                                         src={img.url}
                                                         alt={img.title || img.file_name}
@@ -888,7 +907,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                         loading="lazy"
                                                     />
                                                 </div>
-                                                <div className="absolute inset-0 bg-black/40 opacity-0 transition-opacity duration-300 group-hover:opacity-100 flex items-end p-4">
+                                                <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px] opacity-0 transition-opacity duration-300 group-hover:opacity-100 flex items-end p-4">
                                                     <div className="text-white">
                                                         <p className="text-sm font-semibold">{img.title || 'Property View'}</p>
                                                         <span className="text-[11px] text-white/80">Click to view full image ↗</span>
@@ -917,20 +936,20 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                     <div className={`grid gap-4 sm:gap-6 ${isMobile ? 'grid-cols-1' : 'md:grid-cols-3'} mb-6 sm:mb-8`}>
                                         {policies.check_in && (
                                             <div className={`p-5 text-center border ${tokens.radiusCard}`} style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}>
-                                                <span className="text-xs uppercase font-semibold text-slate-500">Check-in</span>
-                                                <p style={{ fontFamily: tokens.fontHeading }} className="text-xl sm:text-2xl font-bold mt-1 text-emerald-700">{policies.check_in}</p>
+                                                <span className="text-xs uppercase font-semibold tracking-wider" style={{ color: tokens.textMuted }}>Check-in</span>
+                                                <p style={{ fontFamily: tokens.fontHeading, color: tokens.accentPrimary }} className="text-xl sm:text-2xl font-bold mt-1">{policies.check_in}</p>
                                             </div>
                                         )}
                                         {policies.check_out && (
                                             <div className={`p-5 text-center border ${tokens.radiusCard}`} style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}>
-                                                <span className="text-xs uppercase font-semibold text-slate-500">Check-out</span>
-                                                <p style={{ fontFamily: tokens.fontHeading }} className="text-xl sm:text-2xl font-bold mt-1 text-slate-800">{policies.check_out}</p>
+                                                <span className="text-xs uppercase font-semibold tracking-wider" style={{ color: tokens.textMuted }}>Check-out</span>
+                                                <p style={{ fontFamily: tokens.fontHeading, color: tokens.textPrimary }} className="text-xl sm:text-2xl font-bold mt-1">{policies.check_out}</p>
                                             </div>
                                         )}
                                         {policies.cancellation && (
                                             <div className={`p-5 text-center border ${tokens.radiusCard}`} style={{ backgroundColor: tokens.bgSurface, borderColor: tokens.borderSubtle }}>
-                                                <span className="text-xs uppercase font-semibold text-slate-500">Cancellation</span>
-                                                <p className="text-xs sm:text-sm font-medium mt-1 leading-snug">{policies.cancellation}</p>
+                                                <span className="text-xs uppercase font-semibold tracking-wider" style={{ color: tokens.textMuted }}>Cancellation</span>
+                                                <p className="text-xs sm:text-sm font-medium mt-1 leading-snug" style={{ color: tokens.textSecondary }}>{policies.cancellation}</p>
                                             </div>
                                         )}
                                     </div>
@@ -975,11 +994,14 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                 <button
                                                     type="button"
                                                     onClick={() => setExpandedFaq(expandedFaq === fIdx ? null : fIdx)}
-                                                    className="w-full flex items-center justify-between p-4 sm:p-5 text-left text-sm sm:text-base font-semibold focus:outline-none"
-                                                    style={{ fontFamily: tokens.fontHeading }}
+                                                    className="w-full flex items-center justify-between p-4 sm:p-5 text-left text-sm sm:text-base font-semibold focus:outline-none transition-colors hover:opacity-85"
+                                                    style={{ fontFamily: tokens.fontHeading, color: tokens.textPrimary }}
                                                 >
-                                                    <span className="pr-4">{faq.q}</span>
-                                                    <span className="text-xl font-normal shrink-0">
+                                                    <span className="pr-4 leading-snug">{faq.q}</span>
+                                                    <span
+                                                        className="text-xl font-normal shrink-0 transition-transform duration-200"
+                                                        style={{ color: tokens.accentPrimary }}
+                                                    >
                                                         {expandedFaq === fIdx ? '−' : '+'}
                                                     </span>
                                                 </button>
@@ -1347,36 +1369,36 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
             {/* PUBLIC FOOTER */}
             <footer className={`mt-14 sm:mt-20 px-6 py-10 sm:px-8 sm:py-12 ${tokens.footerClass}`}>
                 <div className={`mx-auto max-w-7xl flex ${isMobile ? 'flex-col text-center gap-6' : 'flex-col md:flex-row items-center justify-between gap-6'} text-xs`}>
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 justify-center sm:justify-start">
                         {logoUrl && (
                             <img
                                 src={logoUrl}
                                 alt={brandName}
-                                className="h-9 w-auto max-w-[130px] object-contain rounded brightness-110"
+                                className="h-9 w-auto max-w-[130px] object-contain rounded brightness-110 shrink-0"
                             />
                         )}
-                        <div>
+                        <div className="text-left">
                             <span style={{ fontFamily: tokens.fontHeading }} className="text-lg sm:text-xl font-bold block mb-0.5">
                                 {brandName}
                             </span>
-                            <p className="text-slate-400">
+                            <p className="opacity-75">
                                 {[project.city, project.category].filter(Boolean).join(' · ')}
                             </p>
                         </div>
                     </div>
 
-                    <div className={`flex flex-wrap items-center justify-center gap-5 text-slate-300`}>
-                        <a href="#story" className="hover:underline">Story</a>
+                    <div className="flex flex-wrap items-center justify-center gap-5 opacity-85">
+                        <a href="#story" className="transition-opacity hover:opacity-100 hover:underline">Story</a>
                         {(productShowcase?.categories || activeSections.includes('Product Showcase')) && (
-                            <a href="#products" className="hover:underline">Specialties</a>
+                            <a href="#products" className="transition-opacity hover:opacity-100 hover:underline">Specialties</a>
                         )}
-                        {branches.length > 0 && <a href="#branches" className="hover:underline">Branches</a>}
-                        {galleryItems.length > 0 && <a href="#gallery" className="hover:underline">Gallery</a>}
-                        {faqs.length > 0 && <a href="#faqs" className="hover:underline">FAQs</a>}
-                        <a href="#contact" className="hover:underline">Contact</a>
+                        {branches.length > 0 && <a href="#branches" className="transition-opacity hover:opacity-100 hover:underline">Branches</a>}
+                        {galleryItems.length > 0 && <a href="#gallery" className="transition-opacity hover:opacity-100 hover:underline">Gallery</a>}
+                        {faqs.length > 0 && <a href="#faqs" className="transition-opacity hover:opacity-100 hover:underline">FAQs</a>}
+                        <a href="#contact" className="transition-opacity hover:opacity-100 hover:underline">Contact</a>
                     </div>
 
-                    <div className={`${isMobile ? 'text-center' : 'text-center md:text-right'} text-slate-400 space-y-1`}>
+                    <div className={`${isMobile ? 'text-center' : 'text-center md:text-right'} opacity-75 space-y-1`}>
                         <p>© {new Date().getFullYear()} {brandName}. All rights reserved.</p>
                     </div>
                 </div>

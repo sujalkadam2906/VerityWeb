@@ -409,12 +409,12 @@ class ImageClassificationService
                 'quality_score' => 0.92,
             ];
         }
-        if (preg_match('/(triple|family[-_]?room)/i', $base)) {
+        if (preg_match('/(triple|family[-_]?room|three[-_]?bed|3[-_]?bed)/i', $base)) {
             return [
                 'category' => 'room',
                 'sub_category' => 'room_triple',
                 'confidence' => 0.90,
-                'label' => 'Family Triple Bedroom',
+                'label' => 'Triple Bedroom with Single Beds',
                 'tags' => ['room', 'triple'],
                 'quality_score' => 0.90,
             ];
@@ -424,9 +424,33 @@ class ImageClassificationService
                 'category' => 'room',
                 'sub_category' => 'room_double',
                 'confidence' => 0.90,
-                'label' => 'Deluxe Bedroom',
+                'label' => 'Standard Double Bedroom',
                 'tags' => ['room', 'double'],
                 'quality_score' => 0.90,
+            ];
+        }
+
+        // Hotel Reception & Lobby
+        if (preg_match('/(reception|front[-_]?desk|lobby|signage)/i', $base)) {
+            return [
+                'category' => 'interior',
+                'sub_category' => 'reception',
+                'confidence' => 0.92,
+                'label' => 'Reception Desk & Front Office',
+                'tags' => ['reception', 'interior', 'signage'],
+                'quality_score' => 0.92,
+            ];
+        }
+
+        // Hotel Amenities / Facilities
+        if (preg_match('/(bathroom|washroom|restroom|toilet)/i', $base)) {
+            return [
+                'category' => 'facility',
+                'sub_category' => 'bathroom',
+                'confidence' => 0.90,
+                'label' => 'Attached Clean Bathroom',
+                'tags' => ['bathroom', 'facility'],
+                'quality_score' => 0.88,
             ];
         }
 

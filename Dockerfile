@@ -43,6 +43,9 @@ RUN docker-php-ext-install \
     fileinfo \
     opcache
 
+# Apply VerityWeb PHP runtime settings (max_file_uploads, upload limits, memory)
+COPY docker/verityweb.ini /usr/local/etc/php/conf.d/verityweb.ini
+
 # Install Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 

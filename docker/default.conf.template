@@ -10,7 +10,9 @@ server {
 
     charset utf-8;
 
-    client_max_body_size 25M;
+    # Must be >= post_max_size in verityweb.ini (200M) to avoid 413 errors
+    # when users upload many files in one request.
+    client_max_body_size 200M;
 
     # Health check endpoint for Render
     location = /up {
@@ -39,7 +41,9 @@ server {
         fastcgi_param HTTP_X_FORWARDED_PORT $fastcgi_port;
         fastcgi_param SERVER_PORT $fastcgi_port;
         fastcgi_hide_header X-Powered-By;
-        fastcgi_read_timeout 60s;
+        # Must be >= max_execution_time in verityweb.ini (120s) to avoid 504
+        # on slow Gemini AI processing after large multi-file uploads.
+        fastcgi_read_timeout 120s;
     }
 
     location ~ /\.(?!well-known).* {

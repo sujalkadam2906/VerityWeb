@@ -216,19 +216,36 @@ export default function Create({ project, existingFiles = [], isEditing = false 
         setData('links', [...data.links, '']);
     };
 
+    // PHP max_file_uploads is set to 50 in docker/verityweb.ini.
+    // We enforce a matching client-side cap so users get a clear message
+    // rather than a silent truncation from PHP.
+    const MAX_FILES = 40;
+
     // Helper functions for file handling
     const handleFileDrop = (e: React.DragEvent) => {
         e.preventDefault();
         const dropped = Array.from(e.dataTransfer.files).filter((f) =>
             /\.(pdf|jpe?g|png|webp)$/i.test(f.name)
         );
-        setData('files', [...data.files, ...dropped]);
+        const merged = [...data.files, ...dropped];
+        if (merged.length > MAX_FILES) {
+            alert(`You can upload at most ${MAX_FILES} files at once. Please remove some files and try again.`);
+            return;
+        }
+        setData('files', merged);
     };
 
     const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (!e.target.files) return;
         const selected = Array.from(e.target.files);
-        setData('files', [...data.files, ...selected]);
+        const merged = [...data.files, ...selected];
+        if (merged.length > MAX_FILES) {
+            alert(`You can upload at most ${MAX_FILES} files at once. Please remove some files and try again.`);
+            // Reset the input so the same files can be re-selected after removal
+            e.target.value = '';
+            return;
+        }
+        setData('files', merged);
     };
 
     const removeFile = (index: number) => {

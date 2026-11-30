@@ -337,4 +337,68 @@ class EvidenceAndFactTest extends TestCase
         $project->refresh();
         $this->assertEquals('303-555-3333', $project->phone);
     }
+
+    /**
+     * Regression test for: "Maximum number of allowable file uploads has been exceeded"
+     *
+     * PHP's default max_file_uploads = 20 caused silent truncation when users uploaded
+     * more than 20 files at once (e.g. 6 PDFs + 15 images = 21 files).
+     *
+     * Fix: docker/verityweb.ini sets max_file_uploads = 50.
+     * This test verifies the controller correctly accepts and processes 21 files
+     * in a single request, all of which must be stored and associated.
+     *
+     * @see docker/verityweb.ini
+     * @see https://github.com/sujalkadam2906/VerityWeb (commit fix)
+     */
+    public function test_project_store_accepts_more_than_twenty_files(): void
+    {
+        $user = User::factory()->create();
+
+        // Build 21 fake files (exceeds the old PHP default of 20)
+        $files = [];
+        for ($i = 1; $i <= 21; $i++) {
+            $files[] = UploadedFile::fake()->create("document_{$i}.pdf", 50, 'application/pdf');
+        }
+
+        $response = $this->actingAs($user)->post('/projects', [
+            'name'            => 'Many File Bakery',
+            'city'            => 'Kolhapur',
+            'onboarding_mode' => 'upload_first',
+            'files'           => $files,
+        ]);
+
+        // Should redirect to review (success), not produce a validation error or truncation warning
+        $response->assertSessionHasNoErrors();
+        $response->assertRedirect();
+
+        $project = \App\Models\BusinessProject::where('name', 'Many File Bakery')->first();
+        $this->assertNotNull($project, 'Project must be created when 21 files are uploaded');
+
+        // All 21 files must have been stored as evidence records
+        $evidenceCount = \App\Models\BusinessEvidence::where('business_project_id', $project->id)->count();
+        $this->assertEquals(
+            21,
+            $evidenceCount,
+            "Expected 21 evidence records but got {$evidenceCount}. " .
+            'This may mean PHP silently truncated files above max_file_uploads. ' .
+            'Check that docker/verityweb.ini is COPY-ed in the Dockerfile.'
+        );
+    }
+
+    public function test_project_store_rejects_files_exceeding_per_file_size_limit(): void
+    {
+        $user = User::factory()->create();
+
+        // Create a file larger than the 10 MB per-file limit enforced by Laravel validation
+        $oversizedFile = UploadedFile::fake()->create('huge.pdf', 11_000, 'application/pdf'); // 11 MB
+
+        $response = $this->actingAs($user)->post('/projects', [
+            'name'  => 'Oversized Upload Test',
+            'city'  => 'Pune',
+            'files' => [$oversizedFile],
+        ]);
+
+        $response->assertSessionHasErrors('files.0');
+    }
 }

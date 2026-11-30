@@ -46,14 +46,42 @@ interface Project {
     } | null;
 }
 
+interface MissingField {
+    key: string;
+    label: string;
+    importance: 'essential' | 'recommended' | 'optional';
+    reason: string;
+    step: number;
+}
+
+interface MissingAnalysis {
+    missing_fields: MissingField[];
+    missing_count: number;
+    has_essential_missing: boolean;
+    conflicts: any[];
+    conflict_count: number;
+    has_conflicts: boolean;
+}
+
 interface ReviewProps {
     project: Project;
     facts?: FactItem[];
     evidences?: EvidenceItem[];
     hasConflicts?: boolean;
+    onboardingMode?: 'upload_first' | 'guided_first' | 'hybrid' | string;
+    profileData?: Record<string, any>;
+    missingAnalysis?: MissingAnalysis;
 }
 
-export default function Review({ project, facts = [], evidences = [], hasConflicts = false }: ReviewProps) {
+export default function Review({
+    project,
+    facts = [],
+    evidences = [],
+    hasConflicts = false,
+    onboardingMode = 'hybrid',
+    profileData = {},
+    missingAnalysis,
+}: ReviewProps) {
     const [tab, setTab] = useState('All facts');
     const [selectedHours, setSelectedHours] = useState('');
     const [customHours, setCustomHours] = useState('');
@@ -180,6 +208,84 @@ export default function Review({ project, facts = [], evidences = [], hasConflic
                     <Icon name="arrowRight" className="h-4 w-4" />
                 </button>
             </div>
+
+            {/* Onboarding Mode & Profile Meta */}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-app-border bg-app-elevated px-4 py-2.5 text-xs">
+                <div className="flex items-center gap-2">
+                    <span className="font-semibold text-app-primary">Onboarding Mode:</span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-app-accent-light px-2.5 py-0.5 font-medium text-app-accent capitalize">
+                        {String(onboardingMode).replace('_', '-')}
+                        {onboardingMode === 'hybrid' && ' (Recommended)'}
+                    </span>
+                    <span className="text-app-muted">·</span>
+                    <span className="text-app-secondary">
+                        {displaySources.length} evidence source{displaySources.length === 1 ? '' : 's'} connected
+                    </span>
+                </div>
+                <Link
+                    href={route('projects.edit', project.id)}
+                    className="inline-flex items-center gap-1 font-semibold text-app-accent hover:underline"
+                >
+                    <Icon name="pencil" className="h-3.5 w-3.5" />
+                    Edit Guided Answers & Sources
+                </Link>
+            </div>
+
+            {/* Missing Information Assistant Banner */}
+            {missingAnalysis && missingAnalysis.missing_count > 0 && (
+                <div className="mt-4 rounded-xl border border-sky-500/30 bg-sky-50 dark:bg-sky-950/20 p-5 shadow-sm">
+                    <div className="flex items-start justify-between gap-4">
+                        <div className="flex items-start gap-3">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-500/20 text-sky-600 dark:text-sky-400">
+                                <Icon name="spark" className="h-4 w-4" />
+                            </span>
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <h3 className="text-sm font-bold text-sky-950 dark:text-sky-200">
+                                        Missing Information Assistant
+                                    </h3>
+                                    <span className="rounded bg-sky-100 dark:bg-sky-900/50 px-2 py-0.5 text-xs font-semibold text-sky-700 dark:text-sky-300">
+                                        {missingAnalysis.missing_count} recommendation{missingAnalysis.missing_count === 1 ? '' : 's'}
+                                    </span>
+                                </div>
+                                <p className="mt-1 text-xs text-sky-900/80 dark:text-sky-300/80 leading-relaxed">
+                                    The following fields were not found in your uploaded documents or intake. You can synthesize now with clean omissions or complete them for a richer website.
+                                </p>
+                            </div>
+                        </div>
+                        <Link
+                            href={route('projects.edit', project.id)}
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-sky-700"
+                        >
+                            Complete Details
+                            <Icon name="arrowRight" className="h-3.5 w-3.5" />
+                        </Link>
+                    </div>
+
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                        {missingAnalysis.missing_fields.map((f) => (
+                            <div
+                                key={f.key}
+                                className="flex items-start gap-2.5 rounded-lg border border-sky-200/60 dark:border-sky-800/40 bg-white/70 dark:bg-slate-900/40 p-2.5 text-xs"
+                            >
+                                <span className={`mt-0.5 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                                    f.importance === 'essential'
+                                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                                        : f.importance === 'recommended'
+                                        ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300'
+                                        : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                                }`}>
+                                    {f.importance}
+                                </span>
+                                <div>
+                                    <span className="font-semibold text-app-primary">{f.label}</span>
+                                    <p className="text-[11px] text-app-secondary mt-0.5 leading-snug">{f.reason}</p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
 
             {/* Conflict Alert Banner if discrepancies exist */}
             {conflictingFacts.length > 0 && (
@@ -374,6 +480,49 @@ export default function Review({ project, facts = [], evidences = [], hasConflic
                                             </div>
                                         </div>
                                     ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Guided Offerings & Profile Highlights */}
+                    {profileData?.products_services && profileData.products_services.length > 0 && (
+                        <div className="rounded-xl border border-app-border bg-app-surface p-5 shadow-sm">
+                            <div className="flex items-center justify-between border-b border-app-border-subtle pb-3">
+                                <div>
+                                    <h3 className="text-sm font-semibold text-app-primary">
+                                        Configured Products & Offerings ({profileData.products_services.length})
+                                    </h3>
+                                    <p className="text-xs text-app-secondary">
+                                        These items are directly integrated into your website catalogue with exact user pricing.
+                                    </p>
+                                </div>
+                                <span className="rounded bg-app-accent-light px-2.5 py-1 text-xs font-semibold text-app-accent">
+                                    Direct Profile Grounding
+                                </span>
+                            </div>
+                            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                                {profileData.products_services.map((item: any, idx: number) => (
+                                    <div key={idx} className="rounded-lg border border-app-border bg-app-elevated p-3 text-xs">
+                                        <div className="flex items-center justify-between">
+                                            <span className="font-semibold text-app-primary">{item.name}</span>
+                                            {item.price && (
+                                                <span className="rounded bg-app-surface px-1.5 py-0.5 font-bold text-app-accent">
+                                                    {item.price}
+                                                </span>
+                                            )}
+                                        </div>
+                                        {item.category && (
+                                            <span className="text-[10px] text-app-muted uppercase font-medium">
+                                                {item.category}
+                                            </span>
+                                        )}
+                                        {item.description && (
+                                            <p className="mt-1 text-app-secondary line-clamp-2">
+                                                {item.description}
+                                            </p>
+                                        )}
+                                    </div>
+                                ))}
                             </div>
                         </div>
                     )}

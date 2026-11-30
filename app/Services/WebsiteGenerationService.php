@@ -211,6 +211,31 @@ class WebsiteGenerationService
             $factsMap[$fact->fact_key] = $fact->fact_value;
         }
 
+        // Merge structured profile_data from Guided or Hybrid onboarding
+        if (!empty($project->profile_data) && is_array($project->profile_data)) {
+            $pData = $project->profile_data;
+            if (!empty($pData['identity']['founded_year']) && empty($factsMap['founded_year'])) {
+                $factsMap['founded_year'] = (string)$pData['identity']['founded_year'];
+            }
+            if (!empty($pData['contact']['email']) && empty($factsMap['email'])) {
+                $factsMap['email'] = $pData['contact']['email'];
+            }
+            if (!empty($pData['contact']['whatsapp']) && empty($factsMap['whatsapp'])) {
+                $factsMap['whatsapp'] = $pData['contact']['whatsapp'];
+            }
+            if (!empty($pData['operations']['hours']) && empty($factsMap['operating_hours'])) {
+                $factsMap['operating_hours'] = $pData['operations']['hours'];
+            }
+            if (!empty($pData['products_services']) && empty($factsMap['products_services'])) {
+                $factsMap['products_services'] = json_encode($pData['products_services']);
+            }
+            if (!empty($pData['operations']['facilities']) && empty($factsMap['amenities'])) {
+                $factsMap['amenities'] = is_array($pData['operations']['facilities'])
+                    ? $pData['operations']['facilities']
+                    : array_map('trim', explode(',', (string)$pData['operations']['facilities']));
+            }
+        }
+
         // Extract deep grounded knowledge from processed evidence documents and project descriptions
         $allExtractedText = $project->evidences()
             ->whereNotNull('extracted_text')
@@ -417,7 +442,7 @@ class WebsiteGenerationService
         $productShowcase = ($categoryKey === 'dining' || $categoryKey === 'retail')
             ? $this->buildProductShowcase($name, $corpus, $organizedAssets['food_and_products'])
             : null;
-        $offerings = $this->buildCategoryOfferings($categoryKey, $category, $city, $organizedAssets['food_and_products']);
+        $offerings = $this->buildCategoryOfferings($categoryKey, $category, $city, $organizedAssets['food_and_products'], $facts);
         $amenities = $this->buildCategoryAmenities($categoryKey, $city, $category, $facts);
         $policies = $this->buildCategoryPolicies($categoryKey, $facts);
 
@@ -502,6 +527,7 @@ class WebsiteGenerationService
             'contact' => [
                 'name' => $name,
                 'phone' => $facts['phone'] ?? null,
+                'email' => $facts['email'] ?? null,
                 'address' => $facts['address'] ?? null,
                 'city' => $city,
                 'hours' => $facts['operating_hours'] ?? null,
@@ -644,8 +670,36 @@ class WebsiteGenerationService
     /**
      * Build grounded offerings strictly derived from confirmed facts and verified visual assets.
      */
-    protected function buildCategoryOfferings(string $categoryKey, string $category, string $city, array $foodAssets): array
+    protected function buildCategoryOfferings(string $categoryKey, string $category, string $city, array $foodAssets, array $facts = []): array
     {
+        // 1. If explicit structured offerings were provided in guided/hybrid onboarding, use them directly
+        if (!empty($facts['products_services'])) {
+            $decoded = is_string($facts['products_services']) ? json_decode($facts['products_services'], true) : $facts['products_services'];
+            if (is_array($decoded) && !empty($decoded)) {
+                $customOfferings = [];
+                foreach (array_slice($decoded, 0, 6) as $idx => $item) {
+                    if (empty($item['name'])) continue;
+                    $badge = !empty($item['is_specialty']) ? 'Specialty' : (!empty($item['category']) ? $item['category'] : 'Popular');
+                    $priceStr = !empty($item['price']) ? ' · ' . $item['price'] : '';
+                    $features = array_filter([
+                        !empty($item['category']) ? $item['category'] : null,
+                        !empty($item['price']) ? $item['price'] : null,
+                        !empty($item['is_specialty']) ? 'Signature' : null,
+                    ]);
+                    $customOfferings[] = [
+                        'title' => $item['name'],
+                        'desc' => !empty($item['desc']) ? $item['desc'] . $priceStr : "High-quality {$item['name']} provided with verified care.",
+                        'badge' => $badge,
+                        'features' => !empty($features) ? array_values($features) : ['Authentic Quality', 'Verified'],
+                        'image' => $foodAssets[$idx % max(1, count($foodAssets))]['url'] ?? null,
+                    ];
+                }
+                if (!empty($customOfferings)) {
+                    return $customOfferings;
+                }
+            }
+        }
+
         $offerings = [
             [
                 'title' => 'Daily Fresh Breads & Pav',

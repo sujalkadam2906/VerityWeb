@@ -41,6 +41,8 @@ class ProjectController extends Controller
             'address' => ['nullable', 'string', 'max:500'],
             'phone' => ['nullable', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:3000'],
+            'onboarding_mode' => ['nullable', 'string', 'in:upload_first,guided_first,hybrid'],
+            'profile_data' => ['nullable'],
             'links' => ['nullable', 'array'],
             'links.*' => [
                 'nullable',
@@ -59,6 +61,12 @@ class ProjectController extends Controller
             'files.*' => ['nullable', 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png,webp'],
         ]);
 
+        $onboardingMode = $validated['onboarding_mode'] ?? 'hybrid';
+        $profileData = $validated['profile_data'] ?? null;
+        if (is_string($profileData)) {
+            $profileData = json_decode($profileData, true) ?: null;
+        }
+
         $baseSlug = Str::slug($validated['name']);
         $slug = $baseSlug ?: 'site';
         $counter = 1;
@@ -67,7 +75,7 @@ class ProjectController extends Controller
             $counter++;
         }
 
-        $project = DB::transaction(function () use ($request, $validated, $slug, $docService, $sourceService, $factService, $generationService) {
+        $project = DB::transaction(function () use ($request, $validated, $slug, $onboardingMode, $profileData, $docService, $sourceService, $factService, $generationService) {
             $links = array_values(array_filter($validated['links'] ?? []));
 
             $project = $request->user()->projects()->create([
@@ -80,6 +88,8 @@ class ProjectController extends Controller
                 'links' => $links,
                 'status' => 'needs_review',
                 'kind' => 'general',
+                'onboarding_mode' => $onboardingMode,
+                'profile_data' => $profileData,
                 'slug' => $slug,
                 'theme_settings' => [
                     'theme' => 'elegant-premium',
@@ -93,7 +103,12 @@ class ProjectController extends Controller
             // 1. Sync intake baseline facts
             $factService->syncIntakeFacts($project);
 
-            // 2. Process uploaded evidence documents (PDFs, Images) with savepoint isolation
+            // 2. Sync rich guided/hybrid profile facts if provided
+            if (!empty($profileData) && is_array($profileData)) {
+                $factService->syncProfileFacts($project, $profileData, $onboardingMode);
+            }
+
+            // 3. Process uploaded evidence documents (PDFs, Images) with savepoint isolation
             if ($request->hasFile('files')) {
                 foreach ($request->file('files') as $uploadedFile) {
                     if ($uploadedFile && $uploadedFile->isValid()) {
@@ -113,7 +128,7 @@ class ProjectController extends Controller
                 }
             }
 
-            // 3. Process online presence links safely with SSRF protection and savepoint isolation
+            // 4. Process online presence links safely with SSRF protection and savepoint isolation
             foreach ($links as $link) {
                 if (!empty($link)) {
                     try {
@@ -167,6 +182,8 @@ class ProjectController extends Controller
                 'description' => $project->description ?? '',
                 'links' => !empty($project->links) ? $project->links : ['', '', ''],
                 'status' => $project->status,
+                'onboarding_mode' => $project->onboarding_mode ?? 'hybrid',
+                'profile_data' => $project->profile_data,
             ],
             'existingFiles' => $existingEvidences,
             'isEditing' => true,
@@ -190,6 +207,9 @@ class ProjectController extends Controller
 
         $name = trim($request->input('name') ?: '');
         $city = trim($request->input('city') ?: '');
+        $onboardingMode = $request->input('onboarding_mode') ?: 'hybrid';
+        $rawProfile = $request->input('profile_data');
+        $profileData = is_string($rawProfile) ? json_decode($rawProfile, true) : (is_array($rawProfile) ? $rawProfile : null);
 
         if (!$project) {
             $baseSlug = Str::slug($name ?: 'draft-' . Str::random(6));
@@ -210,7 +230,9 @@ class ProjectController extends Controller
                 'description' => $request->input('description'),
                 'links' => array_values(array_filter($request->input('links') ?? [], fn($l) => !empty(trim($l)))),
                 'status' => 'draft',
-                'kind' => 'cafe',
+                'kind' => 'general',
+                'onboarding_mode' => $onboardingMode,
+                'profile_data' => $profileData,
                 'slug' => $slug,
                 'theme_settings' => [
                     'theme' => 'warm-editorial',
@@ -227,6 +249,8 @@ class ProjectController extends Controller
                 'address' => $request->input('address', $project->address),
                 'phone' => $request->input('phone', $project->phone),
                 'description' => $request->input('description', $project->description),
+                'onboarding_mode' => $onboardingMode,
+                'profile_data' => $profileData ?? $project->profile_data,
             ]);
 
             if ($request->has('links')) {
@@ -253,6 +277,10 @@ class ProjectController extends Controller
         // Sync baseline facts
         $factService->syncIntakeFacts($project);
 
+        if (!empty($profileData) && is_array($profileData)) {
+            $factService->syncProfileFacts($project, $profileData, $onboardingMode);
+        }
+
         return response()->json([
             'success' => true,
             'project_id' => $project->id,
@@ -278,6 +306,8 @@ class ProjectController extends Controller
             'address' => ['nullable', 'string', 'max:500'],
             'phone' => ['nullable', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:3000'],
+            'onboarding_mode' => ['nullable', 'string', 'in:upload_first,guided_first,hybrid'],
+            'profile_data' => ['nullable'],
             'links' => ['nullable', 'array'],
             'links.*' => [
                 'nullable',
@@ -298,6 +328,9 @@ class ProjectController extends Controller
 
         DB::transaction(function () use ($request, $project, $validated, $docService, $sourceService, $factService, $generationService) {
             $links = array_values(array_filter($validated['links'] ?? []));
+            $onboardingMode = $validated['onboarding_mode'] ?? $project->onboarding_mode ?? 'hybrid';
+            $rawProfile = $validated['profile_data'] ?? null;
+            $profileData = is_string($rawProfile) ? json_decode($rawProfile, true) : (is_array($rawProfile) ? $rawProfile : $project->profile_data);
 
             $project->update([
                 'name' => $validated['name'],
@@ -306,11 +339,17 @@ class ProjectController extends Controller
                 'address' => $validated['address'] ?? null,
                 'phone' => $validated['phone'] ?? null,
                 'description' => $validated['description'] ?? null,
+                'onboarding_mode' => $onboardingMode,
+                'profile_data' => $profileData,
                 'links' => $links,
             ]);
 
             // Sync intake facts on existing project
             $factService->syncIntakeFacts($project);
+
+            if (!empty($profileData) && is_array($profileData)) {
+                $factService->syncProfileFacts($project, $profileData, $onboardingMode);
+            }
 
             // Process any newly uploaded files
             if ($request->hasFile('files')) {
@@ -347,7 +386,7 @@ class ProjectController extends Controller
         return redirect()->route('projects.review', $project->id);
     }
 
-    public function review(Request $request, BusinessProject $project): Response
+    public function review(Request $request, BusinessProject $project, FactExtractionService $factService): Response
     {
         $this->authorizeOwner($request, $project);
 
@@ -384,12 +423,16 @@ class ProjectController extends Controller
             });
 
         $hasConflicts = $facts->where('status', 'conflicting')->isNotEmpty();
+        $missingAnalysis = $factService->analyzeMissingAndConflicts($project);
 
         return Inertia::render('Projects/Review', [
             'project' => $project,
             'facts' => $facts,
             'evidences' => $evidences,
             'hasConflicts' => $hasConflicts,
+            'missingAnalysis' => $missingAnalysis,
+            'profileData' => $project->profile_data,
+            'onboardingMode' => $project->onboarding_mode ?? 'hybrid',
         ]);
     }
 

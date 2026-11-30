@@ -22,16 +22,19 @@ class BusinessProject extends Model
         'links',
         'status',
         'kind',
+        'onboarding_mode',
         'slug',
         'is_published',
         'theme_settings',
         'sections_data',
+        'profile_data',
     ];
 
     protected $casts = [
         'links' => 'array',
         'theme_settings' => 'array',
         'sections_data' => 'array',
+        'profile_data' => 'array',
         'is_published' => 'boolean',
     ];
 

@@ -14,6 +14,8 @@ interface CreateProps {
         description: string;
         links: string[];
         status?: string;
+        onboarding_mode?: 'hybrid' | 'upload_first' | 'guided_first';
+        profile_data?: any;
     };
     existingFiles?: Array<{
         id: number;
@@ -24,7 +26,22 @@ interface CreateProps {
     isEditing?: boolean;
 }
 
+interface ProductItem {
+    name: string;
+    desc: string;
+    price: string;
+    category: string;
+    is_specialty: boolean;
+}
+
+type OnboardingMode = 'hybrid' | 'upload_first' | 'guided_first';
+
 export default function Create({ project, existingFiles = [], isEditing = false }: CreateProps) {
+    const existingProfile = project?.profile_data || {};
+
+    const [mode, setMode] = useState<OnboardingMode>(
+        project?.onboarding_mode || 'hybrid'
+    );
     const [step, setStep] = useState(0);
     const [currentProjectId, setCurrentProjectId] = useState<number | null>(project?.id || null);
     const [savingDraft, setSavingDraft] = useState(false);
@@ -34,26 +51,161 @@ export default function Create({ project, existingFiles = [], isEditing = false 
         timestamp?: string;
     }>({ status: 'idle' });
 
-    const { data, setData, post, processing, errors } = useForm<{
-        name: string;
-        city: string;
-        category: string;
-        address: string;
-        phone: string;
-        description: string;
-        links: string[];
-        files: File[];
-    }>({
-        name: project?.name || '',
-        city: project?.city || '',
-        category: project?.category || '',
-        address: project?.address || '',
-        phone: project?.phone || '',
-        description: project?.description || '',
+    // Unified Form State holding all data across all modes
+    const { data, setData, post, processing, errors } = useForm({
+        // Onboarding mode
+        onboarding_mode: (project?.onboarding_mode || 'hybrid') as OnboardingMode,
+
+        // Step 1: Identity
+        name: project?.name || existingProfile.identity?.name || '',
+        category: project?.category || existingProfile.identity?.category || '',
+        description: project?.description || existingProfile.identity?.description || '',
+        founded_year: existingProfile.identity?.founded_year || '',
+
+        // Step 2: Location
+        address: project?.address || existingProfile.location?.address || '',
+        city: project?.city || existingProfile.location?.city || '',
+        state: existingProfile.location?.state || '',
+        pincode: existingProfile.location?.pincode || '',
+        service_areas: existingProfile.location?.service_areas || '',
+
+        // Step 3: Contact
+        phone: project?.phone || existingProfile.contact?.phone || '',
+        whatsapp: existingProfile.contact?.whatsapp || '',
+        email: existingProfile.contact?.email || '',
         links: project?.links && project.links.length > 0 ? project.links : ['', '', ''],
-        files: [],
+
+        // Step 4: Products & Services
+        products_services: (existingProfile.products_services || [
+            { name: '', desc: '', price: '', category: '', is_specialty: false },
+        ]) as ProductItem[],
+
+        // Step 5: Operations
+        hours: existingProfile.operations?.hours || '',
+        delivery_available: Boolean(existingProfile.operations?.delivery_available),
+        booking_available: Boolean(existingProfile.operations?.booking_available),
+        payment_methods: (existingProfile.operations?.payment_methods || ['Cash', 'UPI / QR', 'Cards']) as string[],
+        facilities: (existingProfile.operations?.facilities || []) as string[],
+
+        // Step 6: Brand Identity
+        preferred_colors: existingProfile.brand?.preferred_colors || 'Neutral & Warm',
+        preferred_theme: existingProfile.brand?.preferred_theme || 'elegant-premium',
+
+        // Step 7: Website Objectives
+        objectives: (existingProfile.objectives || ['Showcase products & services', 'Generate inquiries']) as string[],
+
+        // Uploaded files
+        files: [] as File[],
     });
 
+    // Dynamic Step Definitions based on chosen mode
+    const getStepTitles = (): { title: string; subtitle: string; label: string }[] => {
+        if (mode === 'upload_first') {
+            return [
+                {
+                    label: 'Business Basics',
+                    title: 'Start with your business identity',
+                    subtitle: 'Tell us your business name and city to establish your web presence.',
+                },
+                {
+                    label: 'Upload Files & Links',
+                    title: 'Add your documents, menus, photos and links',
+                    subtitle: 'Our AI will inspect and extract verified business details automatically.',
+                },
+                {
+                    label: 'Review & Verify',
+                    title: 'Review all gathered information',
+                    subtitle: 'Verify extracted facts before our grounded synthesis engine builds your site.',
+                },
+            ];
+        }
+
+        if (mode === 'guided_first') {
+            return [
+                {
+                    label: 'Identity',
+                    title: 'Step 1: Tell us about your business',
+                    subtitle: 'Establish your core business identity, name, and heritage.',
+                },
+                {
+                    label: 'Location',
+                    title: 'Step 2: Business location & address',
+                    subtitle: 'Help local customers and transit find your physical or service location.',
+                },
+                {
+                    label: 'Contact',
+                    title: 'Step 3: How should customers reach you?',
+                    subtitle: 'Phone numbers, WhatsApp, email, and social profiles.',
+                },
+                {
+                    label: 'Offerings',
+                    title: 'Step 4: Products & services list',
+                    subtitle: 'Add the items, specialties, or packages you want showcased on your site.',
+                },
+                {
+                    label: 'Operations',
+                    title: 'Step 5: Business hours & policies',
+                    subtitle: 'Opening times, payment options, delivery, and customer facilities.',
+                },
+                {
+                    label: 'Brand & Style',
+                    title: 'Step 6: Visual identity & theme preference',
+                    subtitle: 'Select your preferred visual style, colors, and upload your logo if available.',
+                },
+                {
+                    label: 'Objectives',
+                    title: 'Step 7: Website goals',
+                    subtitle: 'What should this website accomplish for your business?',
+                },
+                {
+                    label: 'Review',
+                    title: 'Step 8: Final profile review',
+                    subtitle: 'Inspect your complete profile before we generate your website.',
+                },
+            ];
+        }
+
+        // Default: Hybrid (Recommended)
+        return [
+            {
+                label: 'Business Identity',
+                title: 'Business identity & overview',
+                subtitle: 'Start with your business name, category, and background.',
+            },
+            {
+                label: 'Documents & Links',
+                title: 'Upload documents & existing links',
+                subtitle: 'Upload PDFs, photos, menus, or URLs. AI will extract known details to save you time.',
+            },
+            {
+                label: 'Location & Contact',
+                title: 'Location & contact details',
+                subtitle: 'Physical address, phone, WhatsApp, and operating channels.',
+            },
+            {
+                label: 'Products & Operations',
+                title: 'Products, specialties & schedule',
+                subtitle: 'Highlight your top offerings, pricing, and operating hours.',
+            },
+            {
+                label: 'Review & Goals',
+                title: 'Review profile & goals',
+                subtitle: 'Review consolidated data from your inputs and uploads before website generation.',
+            },
+        ];
+    };
+
+    const steps = getStepTitles();
+    const currentStep = Math.min(step, steps.length - 1);
+
+    // Switch onboarding mode without losing any entered data
+    const handleSwitchMode = (newMode: OnboardingMode) => {
+        setMode(newMode);
+        setData('onboarding_mode', newMode);
+        setStep(0);
+    };
+
+    // Helper functions for link handling
     const updateLink = (index: number, value: string) => {
         const next = [...data.links];
         next[index] = value;
@@ -64,6 +216,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
         setData('links', [...data.links, '']);
     };
 
+    // Helper functions for file handling
     const handleFileDrop = (e: React.DragEvent) => {
         e.preventDefault();
         const dropped = Array.from(e.dataTransfer.files).filter((f) =>
@@ -82,6 +235,100 @@ export default function Create({ project, existingFiles = [], isEditing = false 
         setData('files', data.files.filter((_, i) => i !== index));
     };
 
+    // Products & Services repeater helpers
+    const addProduct = () => {
+        setData('products_services', [
+            ...data.products_services,
+            { name: '', desc: '', price: '', category: '', is_specialty: false },
+        ]);
+    };
+
+    const updateProduct = (index: number, field: keyof ProductItem, value: any) => {
+        const updated = [...data.products_services];
+        updated[index] = { ...updated[index], [field]: value };
+        setData('products_services', updated);
+    };
+
+    const removeProduct = (index: number) => {
+        if (data.products_services.length <= 1) {
+            setData('products_services', [{ name: '', desc: '', price: '', category: '', is_specialty: false }]);
+        } else {
+            setData('products_services', data.products_services.filter((_, i) => i !== index));
+        }
+    };
+
+    // Payment methods toggling
+    const togglePayment = (method: string) => {
+        const current = [...data.payment_methods];
+        const idx = current.indexOf(method);
+        if (idx >= 0) {
+            current.splice(idx, 1);
+        } else {
+            current.push(method);
+        }
+        setData('payment_methods', current);
+    };
+
+    // Facilities toggling
+    const toggleFacility = (facility: string) => {
+        const current = [...data.facilities];
+        const idx = current.indexOf(facility);
+        if (idx >= 0) {
+            current.splice(idx, 1);
+        } else {
+            current.push(facility);
+        }
+        setData('facilities', current);
+    };
+
+    // Website objectives toggling
+    const toggleObjective = (obj: string) => {
+        const current = [...data.objectives];
+        const idx = current.indexOf(obj);
+        if (idx >= 0) {
+            current.splice(idx, 1);
+        } else {
+            current.push(obj);
+        }
+        setData('objectives', current);
+    };
+
+    // Package profile data object
+    const compileProfileData = () => ({
+        identity: {
+            name: data.name,
+            category: data.category,
+            description: data.description,
+            founded_year: data.founded_year,
+        },
+        location: {
+            address: data.address,
+            city: data.city,
+            state: data.state,
+            pincode: data.pincode,
+            service_areas: data.service_areas,
+        },
+        contact: {
+            phone: data.phone,
+            whatsapp: data.whatsapp,
+            email: data.email,
+        },
+        products_services: data.products_services.filter((p) => p.name.trim().length > 0),
+        operations: {
+            hours: data.hours,
+            delivery_available: data.delivery_available,
+            booking_available: data.booking_available,
+            payment_methods: data.payment_methods,
+            facilities: data.facilities,
+        },
+        brand: {
+            preferred_colors: data.preferred_colors,
+            preferred_theme: data.preferred_theme,
+        },
+        objectives: data.objectives,
+    });
+
+    // Save Draft implementation
     const handleSaveDraft = async () => {
         setSavingDraft(true);
         setDraftFeedback({ status: 'saving', message: 'Saving draft to database…' });
@@ -91,12 +338,14 @@ export default function Create({ project, existingFiles = [], isEditing = false 
             if (currentProjectId) {
                 formData.append('project_id', currentProjectId.toString());
             }
+            formData.append('onboarding_mode', mode);
             formData.append('name', data.name);
             formData.append('city', data.city);
             formData.append('category', data.category);
             formData.append('address', data.address);
             formData.append('phone', data.phone);
             formData.append('description', data.description);
+            formData.append('profile_data', JSON.stringify(compileProfileData()));
 
             data.links.forEach((link, idx) => {
                 if (link && link.trim()) {
@@ -114,7 +363,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                 method: 'POST',
                 headers: {
                     'X-CSRF-TOKEN': csrfToken,
-                    'Accept': 'application/json',
+                    Accept: 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
                 },
                 body: formData,
@@ -125,7 +374,6 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                 if (json.project_id) {
                     setCurrentProjectId(json.project_id);
                 }
-                // Reset file list to avoid re-uploading the same files on next draft save
                 if (data.files.length > 0) {
                     setData('files', []);
                 }
@@ -150,22 +398,25 @@ export default function Create({ project, existingFiles = [], isEditing = false 
         }
     };
 
+    // Final Form Submission
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        const submitOptions = {
+
+        const profileDataPayload = compileProfileData();
+
+        const submitOptions: any = {
             forceFormData: true,
             onError: (errs: Record<string, string>) => {
-                if (errs.name || errs.city || errs.category || errs.address || errs.phone || errs.description) {
+                if (errs.name || errs.city) {
                     setStep(0);
-                } else if (Object.keys(errs).some((k) => k.startsWith('links'))) {
-                    setStep(1);
-                } else if (Object.keys(errs).some((k) => k.startsWith('files'))) {
-                    setStep(2);
                 }
             },
         };
 
         const targetId = currentProjectId || project?.id;
+
+        (data as any).profile_data = profileDataPayload;
+
         if ((isEditing && project) || targetId) {
             post(route('projects.update', targetId), {
                 ...submitOptions,
@@ -176,75 +427,113 @@ export default function Create({ project, existingFiles = [], isEditing = false 
         }
     };
 
-    const stepHasError = (i: number): boolean => {
-        if (i === 0) return Boolean(errors.name || errors.city || errors.category || errors.address || errors.phone || errors.description);
-        if (i === 1) return Object.keys(errors).some((k) => k.startsWith('links'));
-        if (i === 2) return Object.keys(errors).some((k) => k.startsWith('files'));
-        return false;
-    };
-
-    const hasAnyErrors = Object.keys(errors).length > 0;
-
+    // Validation for Next / Continue button
     const canContinue = () => {
-        if (step === 0) return Boolean(data.name.trim() && data.city.trim());
-        if (step === 1) {
-            return !data.links.some((l) => l && !/^https?:\/\/.+\..+/.test(l));
+        if (currentStep === 0) {
+            return Boolean(data.name.trim() && data.city.trim());
         }
         return true;
     };
 
-    const pageTitle = isEditing ? 'Edit business information' : 'Create website';
-    const breadcrumbLabel = isEditing ? 'Edit intake' : 'Create website';
+    const hasAnyErrors = Object.keys(errors).length > 0;
+    const pageTitle = isEditing ? 'Edit business profile' : 'Create business website';
 
     return (
-        <AppLayout title={pageTitle} breadcrumb={breadcrumbLabel}>
+        <AppLayout title={pageTitle} breadcrumb="Business Onboarding">
             <Head title={`${pageTitle} - VerityWeb`} />
 
             <div className="mx-auto max-w-3xl">
-                {/* 4-Step Progress Stepper */}
-                <div className="mb-8 grid grid-cols-4 border-b border-slate-200">
-                    {['Business identity', 'Online presence', 'Upload files', 'Review'].map(
-                        (label, i) => (
+                {/* Mode Selector Tabs (Switch anytime without losing data) */}
+                <div className="mb-6 rounded-2xl border border-slate-200 bg-slate-50/80 p-2 shadow-xs">
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <div className="flex w-full sm:w-auto items-center gap-1.5 p-1 bg-white rounded-xl border border-slate-200 shadow-xs">
                             <button
-                                key={label}
                                 type="button"
-                                onClick={() => i < step && setStep(i)}
-                                disabled={i > step}
-                                className={`flex min-h-16 flex-col items-center justify-center gap-1.5 border-b-2 pb-3 text-xs sm:text-sm font-medium transition-colors ${
-                                    i <= step
-                                        ? 'border-indigo-600 text-indigo-700'
-                                        : 'border-transparent text-slate-400'
+                                onClick={() => handleSwitchMode('hybrid')}
+                                className={`flex-1 sm:flex-none flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all ${
+                                    mode === 'hybrid'
+                                        ? 'bg-indigo-600 text-white shadow-sm'
+                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                                }`}
+                            >
+                                <span className="text-sm">✨</span>
+                                <span>Hybrid (Recommended)</span>
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => handleSwitchMode('upload_first')}
+                                className={`flex-1 sm:flex-none flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all ${
+                                    mode === 'upload_first'
+                                        ? 'bg-indigo-600 text-white shadow-sm'
+                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                                }`}
+                            >
+                                <span className="text-sm">📄</span>
+                                <span>Upload-first</span>
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => handleSwitchMode('guided_first')}
+                                className={`flex-1 sm:flex-none flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all ${
+                                    mode === 'guided_first'
+                                        ? 'bg-indigo-600 text-white shadow-sm'
+                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                                }`}
+                            >
+                                <span className="text-sm">📝</span>
+                                <span>Guided-first</span>
+                            </button>
+                        </div>
+
+                        <span className="text-[11px] text-slate-500 font-medium px-2 text-center sm:text-right">
+                            {mode === 'hybrid' && 'Upload files + interactive questions for missing facts'}
+                            {mode === 'upload_first' && 'Fastest if you already have brochures, menus & URLs'}
+                            {mode === 'guided_first' && 'Step-by-step setup without needing any files'}
+                        </span>
+                    </div>
+                </div>
+
+                {/* Progress Stepper */}
+                <div className="mb-6 flex overflow-x-auto border-b border-slate-200 pb-2 scrollbar-none">
+                    <div className="flex items-center min-w-full justify-between gap-1">
+                        {steps.map((st, i) => (
+                            <button
+                                key={st.label}
+                                type="button"
+                                onClick={() => i < currentStep && setStep(i)}
+                                disabled={i > currentStep}
+                                className={`flex flex-col items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors shrink-0 ${
+                                    i <= currentStep
+                                        ? 'text-indigo-700'
+                                        : 'text-slate-400'
                                 }`}
                             >
                                 <span
                                     className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
-                                        stepHasError(i)
-                                            ? 'bg-red-100 text-red-700 ring-2 ring-red-400 font-bold'
-                                            : i < step
+                                        i < currentStep
                                             ? 'bg-emerald-600 text-white'
-                                            : i === step
-                                            ? 'bg-indigo-600 text-white shadow-sm'
+                                            : i === currentStep
+                                            ? 'bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-200'
                                             : 'bg-slate-100 text-slate-500'
                                     }`}
                                 >
-                                    {stepHasError(i) ? '!' : (i < step ? '✓' : i + 1)}
+                                    {i < currentStep ? '✓' : i + 1}
                                 </span>
-                                <span>{label}</span>
+                                <span className="whitespace-nowrap">{st.label}</span>
                             </button>
-                        )
-                    )}
+                        ))}
+                    </div>
                 </div>
 
-                {/* Form Card */}
-                <section className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
+                {/* Main Form Card */}
+                <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
                     {hasAnyErrors && (
                         <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 shadow-sm animate-in fade-in duration-200">
                             <div className="flex items-center gap-2 font-semibold text-red-900">
-                                <span>⚠️ Form Submission Errors</span>
+                                <span>⚠️ Required details missing</span>
                             </div>
-                            <p className="mt-1 text-xs text-red-700">
-                                Please resolve the issues below before continuing:
-                            </p>
                             <ul className="mt-2 list-disc list-inside space-y-1 text-xs text-red-700 font-medium">
                                 {Object.entries(errors).map(([k, msg]) => (
                                     <li key={k}>{msg}</li>
@@ -253,31 +542,24 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                         </div>
                     )}
 
+                    {/* Step Header */}
                     <div className="mb-7">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600">
-                            Step {step + 1} of 4
+                            Step {currentStep + 1} of {steps.length} · {steps[currentStep].label}
                         </p>
                         <h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
-                            {[
-                                'Tell us about your business',
-                                'Where can we find you online?',
-                                'Add your business files',
-                                'Review your information',
-                            ][step]}
+                            {steps[currentStep].title}
                         </h2>
                         <p className="mt-1.5 text-sm text-slate-500">
-                            {[
-                                'Start with the basics. We’ll use this to discover and ground your website.',
-                                'Add links to your existing presence. You do not need to provide every field.',
-                                'Menus, price lists, brochures, logos — anything with facts about your business.',
-                                'Review the gathered information before we begin factual verification.',
-                            ][step]}
+                            {steps[currentStep].subtitle}
                         </p>
                     </div>
 
                     <form onSubmit={handleSubmit}>
-                        {/* Step 1: Business Identity */}
-                        {step === 0 && (
+                        {/* ============================================================== */}
+                        {/* STEP: Business Identity (Common across all modes)               */}
+                        {/* ============================================================== */}
+                        {currentStep === 0 && (
                             <div className="space-y-5">
                                 <div>
                                     <label htmlFor="name" className="block text-sm font-medium text-slate-700">
@@ -289,13 +571,11 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                         type="text"
                                         value={data.name}
                                         onChange={(e) => setData('name', e.target.value)}
-                                        placeholder="e.g. Bloom & Bean Café"
+                                        placeholder="e.g. Hindustan Bakery"
                                         className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                                         required
                                     />
-                                    {errors.name && (
-                                        <p className="mt-1 text-xs text-red-600">{errors.name}</p>
-                                    )}
+                                    {errors.name && <p className="mt-1 text-xs text-red-600">{errors.name}</p>}
                                 </div>
 
                                 <div className="grid gap-5 sm:grid-cols-2">
@@ -309,13 +589,11 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                             type="text"
                                             value={data.city}
                                             onChange={(e) => setData('city', e.target.value)}
-                                            placeholder="e.g. Portland"
+                                            placeholder="e.g. Kolhapur"
                                             className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                                             required
                                         />
-                                        {errors.city && (
-                                            <p className="mt-1 text-xs text-red-600">{errors.city}</p>
-                                        )}
+                                        {errors.city && <p className="mt-1 text-xs text-red-600">{errors.city}</p>}
                                     </div>
 
                                     <div>
@@ -328,308 +606,785 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                             type="text"
                                             value={data.category}
                                             onChange={(e) => setData('category', e.target.value)}
-                                            placeholder="e.g. Café & coffee shop"
+                                            placeholder="e.g. Bakery & Confectionery"
                                             className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                                         />
-                                        {errors.category && (
-                                            <p className="mt-1 text-xs text-red-600">{errors.category}</p>
-                                        )}
                                     </div>
                                 </div>
 
                                 <div className="grid gap-5 sm:grid-cols-2">
                                     <div>
-                                        <label htmlFor="phone" className="block text-sm font-medium text-slate-700">
+                                        <label htmlFor="founded_year" className="block text-sm font-medium text-slate-700">
+                                            Year established <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                        </label>
+                                        <input
+                                            id="founded_year"
+                                            name="founded_year"
+                                            type="text"
+                                            value={data.founded_year}
+                                            onChange={(e) => setData('founded_year', e.target.value)}
+                                            placeholder="e.g. 1959"
+                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label htmlFor="phone_step0" className="block text-sm font-medium text-slate-700">
                                             Phone number <span className="text-xs text-slate-400 font-normal">· Optional</span>
                                         </label>
                                         <input
-                                            id="phone"
+                                            id="phone_step0"
                                             name="phone"
                                             type="text"
                                             value={data.phone}
                                             onChange={(e) => setData('phone', e.target.value)}
-                                            placeholder="e.g. (503) 555-0142"
+                                            placeholder="e.g. +91 91560 87986"
                                             className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                                         />
-                                        {errors.phone && (
-                                            <p className="mt-1 text-xs text-red-600">{errors.phone}</p>
-                                        )}
-                                    </div>
-
-                                    <div>
-                                        <label htmlFor="address" className="block text-sm font-medium text-slate-700">
-                                            Street address <span className="text-xs text-slate-400 font-normal">· Optional</span>
-                                        </label>
-                                        <input
-                                            id="address"
-                                            name="address"
-                                            type="text"
-                                            value={data.address}
-                                            onChange={(e) => setData('address', e.target.value)}
-                                            placeholder="e.g. 124 Maple Street"
-                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                                        />
-                                        {errors.address && (
-                                            <p className="mt-1 text-xs text-red-600">{errors.address}</p>
-                                        )}
                                     </div>
                                 </div>
 
                                 <div>
                                     <label htmlFor="description" className="block text-sm font-medium text-slate-700">
-                                        Short description <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                        Short business description <span className="text-xs text-slate-400 font-normal">· Optional</span>
                                     </label>
                                     <textarea
                                         id="description"
                                         name="description"
                                         value={data.description}
                                         onChange={(e) => setData('description', e.target.value)}
-                                        placeholder="What makes your business special? What do you offer?"
+                                        placeholder="Brief overview of your business heritage, signature crafts, or services."
                                         rows={3}
                                         className="mt-2 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                                     />
-                                    {errors.description && (
-                                        <p className="mt-1 text-xs text-red-600">{errors.description}</p>
-                                    )}
                                 </div>
                             </div>
                         )}
 
-                        {/* Step 2: Online Presence */}
-                        {step === 1 && (
-                            <div className="space-y-5">
-                                {data.links.map((link, idx) => {
-                                    const labels = [
-                                        'Existing website',
-                                        'Google Business profile URL',
-                                        'Instagram profile URL',
-                                    ];
-                                    const label = labels[idx] || `Source URL ${idx + 1}`;
-                                    const isInvalid =
-                                        link && !/^https?:\/\/.+\..+/.test(link);
-
-                                    return (
-                                        <div key={idx}>
-                                            <label className="block text-sm font-medium text-slate-700">
-                                                {label} <span className="text-xs text-slate-400 font-normal">· Optional</span>
-                                            </label>
-                                            <div className="mt-2 flex items-center gap-2">
-                                                <input
-                                                    type="url"
-                                                    value={link}
-                                                    onChange={(e) => updateLink(idx, e.target.value)}
-                                                    placeholder="https://"
-                                                    className={`min-h-11 w-full rounded-lg border bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
-                                                        isInvalid
-                                                            ? 'border-red-300 ring-1 ring-red-300'
-                                                            : 'border-slate-200'
-                                                    }`}
-                                                />
-                                            </div>
-                                            {isInvalid && (
-                                                <p className="mt-1 text-xs text-red-600">
-                                                    Please enter a valid URL starting with https://
-                                                </p>
-                                            )}
-                                            {errors[`links.${idx}`] && (
-                                                <p className="mt-1 text-xs text-red-600 font-medium">
-                                                    {errors[`links.${idx}`]}
-                                                </p>
-                                            )}
-                                            {idx === 0 && errors.links && (
-                                                <p className="mt-1 text-xs text-red-600 font-medium">
-                                                    {errors.links}
-                                                </p>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-
-                                <button
-                                    type="button"
-                                    onClick={addLink}
-                                    className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        {/* ============================================================== */}
+                        {/* UPLOAD-FIRST: Step 1 = Documents & Links                        */}
+                        {/* ============================================================== */}
+                        {mode === 'upload_first' && currentStep === 1 && (
+                            <div className="space-y-6">
+                                {/* Upload Dropzone */}
+                                <div
+                                    onDragOver={(e) => e.preventDefault()}
+                                    onDrop={handleFileDrop}
+                                    className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-indigo-200 bg-indigo-50/30 p-8 text-center transition hover:border-indigo-400"
                                 >
-                                    <Icon name="plus" className="h-4 w-4" />
-                                    Add another source link
-                                </button>
-                            </div>
-                        )}
-
-                        {/* Step 3: Upload Business Files */}
-                        {step === 2 && (
-                            <div className="space-y-5">
-                                <div className="rounded-lg bg-emerald-50 p-4 border border-emerald-200 text-xs text-emerald-800 leading-relaxed">
-                                    <strong>Evidence Ingestion:</strong> Documents uploaded here are securely processed by VerityWeb's Evidence Engine. Text-based PDFs and business menus are extracted to ground your business facts.
+                                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-100 text-indigo-600 mb-3">
+                                        <Icon name="file" className="h-6 w-6" />
+                                    </div>
+                                    <p className="text-sm font-semibold text-slate-800">
+                                        Drop your business PDFs, menus, brochures, or photos here
+                                    </p>
+                                    <p className="mt-1 text-xs text-slate-500">
+                                        Supports PDF, JPG, PNG, WEBP up to 10MB each
+                                    </p>
+                                    <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700">
+                                        <span>Browse files</span>
+                                        <input
+                                            type="file"
+                                            multiple
+                                            accept=".pdf,.jpg,.jpeg,.png,.webp"
+                                            onChange={handleFileInput}
+                                            className="hidden"
+                                        />
+                                    </label>
                                 </div>
 
-                                {existingFiles.length > 0 && (
-                                    <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-4">
-                                        <h4 className="text-xs font-semibold text-slate-800 mb-2 flex items-center gap-1.5">
-                                            <Icon name="check" className="h-4 w-4 text-emerald-600" />
-                                            Already Saved Documents & Images ({existingFiles.length})
+                                {/* Attached Files List */}
+                                {data.files.length > 0 && (
+                                    <div className="space-y-2">
+                                        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                            Files ready to process ({data.files.length})
                                         </h4>
-                                        <div className="divide-y divide-slate-200/60 max-h-44 overflow-y-auto bg-white rounded-md border border-slate-200 px-3">
-                                            {existingFiles.map((ef) => (
-                                                <div key={ef.id} className="py-2 flex items-center justify-between text-xs">
-                                                    <span className="truncate text-slate-700 font-medium">{ef.name}</span>
-                                                    <span className="text-slate-400 shrink-0 ml-2">{(ef.size / 1024).toFixed(0)} KB · Saved in project</span>
+                                        <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                                            {data.files.map((file, idx) => (
+                                                <div key={idx} className="flex items-center justify-between p-3 text-xs">
+                                                    <span className="font-medium text-slate-700 truncate max-w-sm">
+                                                        📄 {file.name}
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => removeFile(idx)}
+                                                        className="text-red-500 hover:text-red-700 font-medium"
+                                                    >
+                                                        Remove
+                                                    </button>
                                                 </div>
                                             ))}
                                         </div>
                                     </div>
                                 )}
 
-                                <label
+                                {/* Online Links */}
+                                <div className="space-y-3 pt-4 border-t border-slate-100">
+                                    <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                        Online presence & social links
+                                    </h4>
+                                    {data.links.map((link, idx) => (
+                                        <input
+                                            key={idx}
+                                            type="url"
+                                            value={link}
+                                            onChange={(e) => updateLink(idx, e.target.value)}
+                                            placeholder={['https://yourwebsite.com', 'Google Maps profile URL', 'Instagram profile URL'][idx] || 'https://'}
+                                            className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                        />
+                                    ))}
+                                    <button
+                                        type="button"
+                                        onClick={addLink}
+                                        className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                                    >
+                                        + Add another link
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* ============================================================== */}
+                        {/* HYBRID: Step 1 = Documents & Links                             */}
+                        {/* ============================================================== */}
+                        {mode === 'hybrid' && currentStep === 1 && (
+                            <div className="space-y-6">
+                                <div className="rounded-xl bg-indigo-50/70 border border-indigo-100 p-4">
+                                    <p className="text-xs text-indigo-950 font-medium leading-relaxed">
+                                        💡 <strong>Hybrid Advantage:</strong> Uploading brochures, menus, or photos allows our AI to pre-fill your business facts automatically. Any details missing from your documents will be requested in the next quick steps.
+                                    </p>
+                                </div>
+
+                                {/* Drag and Drop Zone */}
+                                <div
                                     onDragOver={(e) => e.preventDefault()}
                                     onDrop={handleFileDrop}
-                                    className="flex min-h-52 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-indigo-200 bg-indigo-50/40 p-6 text-center transition-colors hover:bg-indigo-50/70"
+                                    className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-indigo-200 bg-white p-8 text-center transition hover:border-indigo-400"
                                 >
-                                    <Icon name="upload" className="mb-3 h-8 w-8 text-indigo-600" />
-                                    <span className="text-sm font-medium text-slate-900">
-                                        Drop your business files here, or{' '}
-                                        <span className="text-indigo-600 underline">browse files</span>
-                                    </span>
-                                    <span className="mt-1.5 text-xs text-slate-500">
-                                        Supports PDF, JPG, PNG, or WebP (Menus, price lists, brochures)
-                                    </span>
-                                    <input
-                                        type="file"
-                                        multiple
-                                        accept=".pdf,.jpg,.jpeg,.png,.webp"
-                                        className="sr-only"
-                                        onChange={handleFileInput}
-                                    />
-                                </label>
-                                {errors.files && (
-                                    <p className="text-xs text-red-600 font-medium">{errors.files}</p>
-                                )}
-
-                                {data.files.length === 0 ? (
-                                    <p className="text-center text-xs text-slate-500">
-                                        No files attached yet. You can also skip this and add them later.
+                                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-100 text-indigo-600 mb-3">
+                                        <Icon name="file" className="h-6 w-6" />
+                                    </div>
+                                    <p className="text-sm font-semibold text-slate-800">
+                                        Drag & drop PDFs, brochures, photos, or menus
                                     </p>
-                                ) : (
-                                    <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+                                    <p className="mt-1 text-xs text-slate-500">
+                                        PDF, JPG, PNG, WEBP (Max 10MB per file)
+                                    </p>
+                                    <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700">
+                                        <span>Browse files</span>
+                                        <input
+                                            type="file"
+                                            multiple
+                                            accept=".pdf,.jpg,.jpeg,.png,.webp"
+                                            onChange={handleFileInput}
+                                            className="hidden"
+                                        />
+                                    </label>
+                                </div>
+
+                                {data.files.length > 0 && (
+                                    <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
                                         {data.files.map((file, idx) => (
-                                            <div
-                                                key={idx}
-                                                className="flex flex-col p-3.5 space-y-1"
-                                            >
-                                                <div className="flex items-center justify-between">
-                                                    <div className="flex items-center gap-3 min-w-0">
-                                                        <Icon name="file" className="h-5 w-5 text-indigo-600 shrink-0" />
-                                                        <div className="truncate">
-                                                            <p className="truncate text-sm font-medium text-slate-800">
-                                                                {file.name}
-                                                            </p>
-                                                            <p className="text-xs text-slate-400">
-                                                                {(file.size / 1024).toFixed(0)} KB · Ready to upload & extract
-                                                            </p>
-                                                        </div>
-                                                    </div>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => removeFile(idx)}
-                                                        className="flex h-8 w-8 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                                                        title="Remove"
-                                                    >
-                                                        ×
-                                                    </button>
-                                                </div>
-                                                {errors[`files.${idx}`] && (
-                                                    <p className="text-xs text-red-600 font-medium">
-                                                        {errors[`files.${idx}`]}
-                                                    </p>
-                                                )}
+                                            <div key={idx} className="flex items-center justify-between p-3 text-xs">
+                                                <span className="font-medium text-slate-700 truncate max-w-sm">
+                                                    📄 {file.name}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => removeFile(idx)}
+                                                    className="text-red-500 hover:text-red-700 font-medium"
+                                                >
+                                                    Remove
+                                                </button>
                                             </div>
                                         ))}
                                     </div>
                                 )}
+
+                                {/* Online Presence Links */}
+                                <div className="space-y-3 pt-3">
+                                    <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                        Existing online links (Optional)
+                                    </h4>
+                                    {data.links.map((link, idx) => (
+                                        <input
+                                            key={idx}
+                                            type="url"
+                                            value={link}
+                                            onChange={(e) => updateLink(idx, e.target.value)}
+                                            placeholder={['https://yourwebsite.com', 'Google Business URL', 'Instagram URL'][idx] || 'https://'}
+                                            className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                        />
+                                    ))}
+                                    <button
+                                        type="button"
+                                        onClick={addLink}
+                                        className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                                    >
+                                        + Add another link
+                                    </button>
+                                </div>
                             </div>
                         )}
 
-                        {/* Step 4: Review Information */}
-                        {step === 3 && (
-                            <div className="space-y-4">
-                                {[
-                                    {
-                                        title: 'Business identity',
-                                        stepIndex: 0,
-                                        items: [
-                                            { label: 'Name', val: data.name },
-                                            { label: 'City', val: data.city },
-                                            { label: 'Category', val: data.category || 'Not specified' },
-                                            { label: 'Address', val: data.address || 'Not specified' },
-                                            { label: 'Phone', val: data.phone || 'Not specified' },
-                                        ],
-                                    },
-                                    {
-                                        title: 'Online sources',
-                                        stepIndex: 1,
-                                        summary:
-                                            data.links.filter(Boolean).join(', ') ||
-                                            'No online links provided',
-                                    },
-                                    {
-                                        title: 'Business files',
-                                        stepIndex: 2,
-                                        summary:
-                                            [
-                                                ...existingFiles.map((f) => `${f.name} (saved)`),
-                                                ...data.files.map((f: File) => f.name),
-                                            ].join(', ') || 'No documents uploaded',
-                                    },
-                                ].map((sec) => (
-                                    <div
-                                        key={sec.title}
-                                        className="rounded-lg border border-slate-200 p-4 bg-white"
+                        {/* ============================================================== */}
+                        {/* GUIDED-FIRST: Step 1 = Location / HYBRID Step 2                 */}
+                        {/* ============================================================== */}
+                        {((mode === 'guided_first' && currentStep === 1) || (mode === 'hybrid' && currentStep === 2)) && (
+                            <div className="space-y-5">
+                                <div>
+                                    <label htmlFor="address" className="block text-sm font-medium text-slate-700">
+                                        Complete street address <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                    </label>
+                                    <input
+                                        id="address"
+                                        type="text"
+                                        value={data.address}
+                                        onChange={(e) => setData('address', e.target.value)}
+                                        placeholder="e.g. 3148 'A' Ward, Tarabai Road"
+                                        className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                    />
+                                </div>
+
+                                <div className="grid gap-5 sm:grid-cols-3">
+                                    <div>
+                                        <label htmlFor="loc_city" className="block text-sm font-medium text-slate-700">
+                                            City <span className="text-red-500">*</span>
+                                        </label>
+                                        <input
+                                            id="loc_city"
+                                            type="text"
+                                            value={data.city}
+                                            onChange={(e) => setData('city', e.target.value)}
+                                            placeholder="e.g. Kolhapur"
+                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                            required
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label htmlFor="state" className="block text-sm font-medium text-slate-700">
+                                            State <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                        </label>
+                                        <input
+                                            id="state"
+                                            type="text"
+                                            value={data.state}
+                                            onChange={(e) => setData('state', e.target.value)}
+                                            placeholder="e.g. Maharashtra"
+                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label htmlFor="pincode" className="block text-sm font-medium text-slate-700">
+                                            PIN code <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                        </label>
+                                        <input
+                                            id="pincode"
+                                            type="text"
+                                            value={data.pincode}
+                                            onChange={(e) => setData('pincode', e.target.value)}
+                                            placeholder="e.g. 416012"
+                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="grid gap-5 sm:grid-cols-2">
+                                    <div>
+                                        <label htmlFor="phone_loc" className="block text-sm font-medium text-slate-700">
+                                            Primary phone number <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                        </label>
+                                        <input
+                                            id="phone_loc"
+                                            type="text"
+                                            value={data.phone}
+                                            onChange={(e) => setData('phone', e.target.value)}
+                                            placeholder="e.g. +91 91560 87986"
+                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label htmlFor="whatsapp" className="block text-sm font-medium text-slate-700">
+                                            WhatsApp number <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                        </label>
+                                        <input
+                                            id="whatsapp"
+                                            type="text"
+                                            value={data.whatsapp}
+                                            onChange={(e) => setData('whatsapp', e.target.value)}
+                                            placeholder="e.g. +91 91560 87986"
+                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label htmlFor="email" className="block text-sm font-medium text-slate-700">
+                                        Business email <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                    </label>
+                                    <input
+                                        id="email"
+                                        type="email"
+                                        value={data.email}
+                                        onChange={(e) => setData('email', e.target.value)}
+                                        placeholder="e.g. info@hindustanbakery.com"
+                                        className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                    />
+                                </div>
+                            </div>
+                        )}
+
+                        {/* ============================================================== */}
+                        {/* GUIDED-FIRST: Step 2 = Contact Information                      */}
+                        {/* ============================================================== */}
+                        {mode === 'guided_first' && currentStep === 2 && (
+                            <div className="space-y-5">
+                                <div className="grid gap-5 sm:grid-cols-2">
+                                    <div>
+                                        <label htmlFor="phone_c2" className="block text-sm font-medium text-slate-700">
+                                            Primary phone <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                        </label>
+                                        <input
+                                            id="phone_c2"
+                                            type="text"
+                                            value={data.phone}
+                                            onChange={(e) => setData('phone', e.target.value)}
+                                            placeholder="e.g. +91 91560 87986"
+                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label htmlFor="whatsapp_c2" className="block text-sm font-medium text-slate-700">
+                                            WhatsApp number <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                        </label>
+                                        <input
+                                            id="whatsapp_c2"
+                                            type="text"
+                                            value={data.whatsapp}
+                                            onChange={(e) => setData('whatsapp', e.target.value)}
+                                            placeholder="e.g. +91 91560 87986"
+                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label htmlFor="email_c2" className="block text-sm font-medium text-slate-700">
+                                        Email address <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                    </label>
+                                    <input
+                                        id="email_c2"
+                                        type="email"
+                                        value={data.email}
+                                        onChange={(e) => setData('email', e.target.value)}
+                                        placeholder="e.g. contact@business.com"
+                                        className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                    />
+                                </div>
+
+                                <div className="space-y-3 pt-3">
+                                    <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                        Social & web links
+                                    </h4>
+                                    {data.links.map((link, idx) => (
+                                        <input
+                                            key={idx}
+                                            type="url"
+                                            value={link}
+                                            onChange={(e) => updateLink(idx, e.target.value)}
+                                            placeholder={['Website URL', 'Google Business URL', 'Instagram URL'][idx] || 'https://'}
+                                            className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                        />
+                                    ))}
+                                    <button
+                                        type="button"
+                                        onClick={addLink}
+                                        className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
                                     >
-                                        <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-3">
-                                            <h3 className="text-sm font-semibold text-slate-900">
-                                                {sec.title}
-                                            </h3>
-                                            <button
-                                                type="button"
-                                                onClick={() => setStep(sec.stepIndex)}
-                                                className="text-xs font-medium text-indigo-600 hover:underline"
-                                            >
-                                                Edit
-                                            </button>
+                                        + Add another link
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* ============================================================== */}
+                        {/* GUIDED-FIRST: Step 3 = Products & Services / HYBRID Step 3      */}
+                        {/* ============================================================== */}
+                        {((mode === 'guided_first' && currentStep === 3) || (mode === 'hybrid' && currentStep === 3)) && (
+                            <div className="space-y-6">
+                                <div className="flex items-center justify-between">
+                                    <h3 className="text-sm font-semibold text-slate-800">
+                                        Products & Services ({data.products_services.length})
+                                    </h3>
+                                    <button
+                                        type="button"
+                                        onClick={addProduct}
+                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-3 py-1.5 rounded-lg border border-indigo-200"
+                                    >
+                                        + Add another item
+                                    </button>
+                                </div>
+
+                                <div className="space-y-4">
+                                    {data.products_services.map((prod, pIdx) => (
+                                        <div key={pIdx} className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                                                    Item #{pIdx + 1}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => removeProduct(pIdx)}
+                                                    className="text-xs text-red-500 hover:text-red-700 font-medium"
+                                                >
+                                                    Remove
+                                                </button>
+                                            </div>
+
+                                            <div className="grid gap-3 sm:grid-cols-2">
+                                                <div>
+                                                    <label className="block text-xs font-medium text-slate-700">
+                                                        Item name
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        value={prod.name}
+                                                        onChange={(e) => updateProduct(pIdx, 'name', e.target.value)}
+                                                        placeholder="e.g. Classic Milk Bread"
+                                                        className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                                    />
+                                                </div>
+
+                                                <div>
+                                                    <label className="block text-xs font-medium text-slate-700">
+                                                        Price or range (Optional)
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        value={prod.price}
+                                                        onChange={(e) => updateProduct(pIdx, 'price', e.target.value)}
+                                                        placeholder="e.g. ₹40 / loaf"
+                                                        className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div className="grid gap-3 sm:grid-cols-2">
+                                                <div>
+                                                    <label className="block text-xs font-medium text-slate-700">
+                                                        Category
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        value={prod.category}
+                                                        onChange={(e) => updateProduct(pIdx, 'category', e.target.value)}
+                                                        placeholder="e.g. Fresh Breads"
+                                                        className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                                    />
+                                                </div>
+
+                                                <div className="flex items-center gap-2 pt-5">
+                                                    <input
+                                                        type="checkbox"
+                                                        id={`specialty_${pIdx}`}
+                                                        checked={prod.is_specialty}
+                                                        onChange={(e) => updateProduct(pIdx, 'is_specialty', e.target.checked)}
+                                                        className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                                    />
+                                                    <label htmlFor={`specialty_${pIdx}`} className="text-xs font-medium text-slate-700 cursor-pointer">
+                                                        Highlight as Signature Specialty
+                                                    </label>
+                                                </div>
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-xs font-medium text-slate-700">
+                                                    Short description
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={prod.desc}
+                                                    onChange={(e) => updateProduct(pIdx, 'desc', e.target.value)}
+                                                    placeholder="e.g. Golden-crusted sandwich loaf baked daily at 6 AM."
+                                                    className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                                />
+                                            </div>
                                         </div>
-                                        {sec.items ? (
-                                            <dl className="grid gap-2 text-xs sm:grid-cols-2">
-                                                {sec.items.map((it) => (
-                                                    <div key={it.label}>
-                                                        <dt className="text-slate-400">{it.label}</dt>
-                                                        <dd className="font-medium text-slate-800">
-                                                            {it.val}
-                                                        </dd>
-                                                    </div>
-                                                ))}
-                                            </dl>
-                                        ) : (
-                                            <p className="text-xs text-slate-600">{sec.summary}</p>
-                                        )}
-                                    </div>
-                                ))}
+                                    ))}
+                                </div>
 
-                                {hasAnyErrors && (
-                                    <div className="rounded-lg border border-red-200 bg-red-50 p-4">
-                                        <p className="text-xs font-semibold text-red-900">
-                                            ⚠️ Form errors must be resolved before proceeding:
-                                        </p>
-                                        <ul className="mt-1.5 list-disc list-inside space-y-1 text-xs text-red-700">
-                                            {Object.entries(errors).map(([k, m]) => (
-                                                <li key={k}>{m}</li>
-                                            ))}
-                                        </ul>
+                                {/* Operations Quick Inputs */}
+                                <div className="space-y-4 pt-4 border-t border-slate-100">
+                                    <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                        Operating hours & schedule
+                                    </h4>
+                                    <div>
+                                        <label className="block text-xs font-medium text-slate-700">
+                                            Opening hours
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={data.hours}
+                                            onChange={(e) => setData('hours', e.target.value)}
+                                            placeholder="e.g. Daily: 7:00 AM – 9:30 PM"
+                                            className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                        />
                                     </div>
-                                )}
+                                </div>
+                            </div>
+                        )}
 
-                                <div className="rounded-lg bg-indigo-50/60 border border-indigo-100 p-4">
-                                    <p className="text-xs leading-5 text-indigo-900 font-medium">
-                                        🛡️ Truth-First Guarantee: We will only extract and verify factual information from these sources. No details will be invented.
+                        {/* ============================================================== */}
+                        {/* GUIDED-FIRST: Step 4 = Operations & Policies                    */}
+                        {/* ============================================================== */}
+                        {mode === 'guided_first' && currentStep === 4 && (
+                            <div className="space-y-6">
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-700">
+                                        Weekly operating hours
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={data.hours}
+                                        onChange={(e) => setData('hours', e.target.value)}
+                                        placeholder="e.g. Monday - Sunday: 7:00 AM - 9:30 PM"
+                                        className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                    />
+                                </div>
+
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <label className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 bg-white cursor-pointer hover:bg-slate-50">
+                                        <input
+                                            type="checkbox"
+                                            checked={data.delivery_available}
+                                            onChange={(e) => setData('delivery_available', e.target.checked)}
+                                            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                        />
+                                        <div>
+                                            <span className="text-xs font-semibold text-slate-800 block">Home delivery available</span>
+                                            <span className="text-[11px] text-slate-500">Customers can order for delivery</span>
+                                        </div>
+                                    </label>
+
+                                    <label className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 bg-white cursor-pointer hover:bg-slate-50">
+                                        <input
+                                            type="checkbox"
+                                            checked={data.booking_available}
+                                            onChange={(e) => setData('booking_available', e.target.checked)}
+                                            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                        />
+                                        <div>
+                                            <span className="text-xs font-semibold text-slate-800 block">Bookings / Appointments</span>
+                                            <span className="text-[11px] text-slate-500">Reservations or advance orders</span>
+                                        </div>
+                                    </label>
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                                        Accepted payment methods
+                                    </label>
+                                    <div className="flex flex-wrap gap-2">
+                                        {['Cash', 'UPI / QR', 'Credit / Debit Cards', 'Net Banking', 'Cash on Delivery'].map((m) => (
+                                            <button
+                                                key={m}
+                                                type="button"
+                                                onClick={() => togglePayment(m)}
+                                                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
+                                                    data.payment_methods.includes(m)
+                                                        ? 'bg-indigo-50 border-indigo-300 text-indigo-700'
+                                                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                                                }`}
+                                            >
+                                                {data.payment_methods.includes(m) ? '✓ ' : '+ '} {m}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                                        Facilities & amenities
+                                    </label>
+                                    <div className="flex flex-wrap gap-2">
+                                        {['Pure Veg / Eggless Options', 'Parking Available', 'Air Conditioned', 'Wheelchair Accessible', 'Takeaway Counter', 'Wi-Fi'].map((f) => (
+                                            <button
+                                                key={f}
+                                                type="button"
+                                                onClick={() => toggleFacility(f)}
+                                                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
+                                                    data.facilities.includes(f)
+                                                        ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                                                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                                                }`}
+                                            >
+                                                {data.facilities.includes(f) ? '✓ ' : '+ '} {f}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* ============================================================== */}
+                        {/* GUIDED-FIRST: Step 5 = Brand Identity                          */}
+                        {/* ============================================================== */}
+                        {mode === 'guided_first' && currentStep === 5 && (
+                            <div className="space-y-6">
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-700 mb-2">
+                                        Preferred website theme style
+                                    </label>
+                                    <div className="grid gap-3 sm:grid-cols-3">
+                                        {[
+                                            { id: 'elegant-premium', name: 'Elegant Premium', desc: 'Serif headings, warm beige tones' },
+                                            { id: 'modern-minimal', name: 'Modern Minimal', desc: 'Clean sans-serif, high contrast' },
+                                            { id: 'warm-classic', name: 'Warm Classic', desc: 'Earthy bakery & artisan tones' },
+                                            { id: 'bold-contemporary', name: 'Bold Contemporary', desc: 'High visual impact, dark & gold' },
+                                            { id: 'midnight', name: 'Midnight', desc: 'Sleek dark theme' },
+                                            { id: 'midnight-pro', name: 'Midnight Pro', desc: 'Professional dark aesthetic' },
+                                        ].map((thm) => (
+                                            <button
+                                                key={thm.id}
+                                                type="button"
+                                                onClick={() => setData('preferred_theme', thm.id)}
+                                                className={`p-3.5 rounded-xl border text-left transition ${
+                                                    data.preferred_theme === thm.id
+                                                        ? 'border-indigo-600 bg-indigo-50/50 ring-2 ring-indigo-200'
+                                                        : 'border-slate-200 bg-white hover:bg-slate-50'
+                                                }`}
+                                            >
+                                                <span className="text-xs font-bold text-slate-800 block">
+                                                    {thm.name}
+                                                </span>
+                                                <span className="text-[11px] text-slate-500 mt-1 block">
+                                                    {thm.desc}
+                                                </span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-700">
+                                        Preferred brand color tone
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={data.preferred_colors}
+                                        onChange={(e) => setData('preferred_colors', e.target.value)}
+                                        placeholder="e.g. Warm amber, gold, and deep brown"
+                                        className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                    />
+                                </div>
+
+                                <div className="pt-2">
+                                    <label className="block text-sm font-medium text-slate-700 mb-2">
+                                        Upload business photos or logo (Optional)
+                                    </label>
+                                    <input
+                                        type="file"
+                                        multiple
+                                        accept=".jpg,.jpeg,.png,.webp"
+                                        onChange={handleFileInput}
+                                        className="block w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+                                    />
+                                </div>
+                            </div>
+                        )}
+
+                        {/* ============================================================== */}
+                        {/* GUIDED-FIRST: Step 6 = Website Objectives                       */}
+                        {/* ============================================================== */}
+                        {mode === 'guided_first' && currentStep === 6 && (
+                            <div className="space-y-4">
+                                <p className="text-sm text-slate-600">
+                                    Select the primary goals for your website so the generated layout and call-to-actions are aligned with your business needs:
+                                </p>
+
+                                <div className="space-y-3">
+                                    {[
+                                        { title: 'Showcase products or services', desc: 'Display categorized items with prices and descriptions' },
+                                        { title: 'Generate direct phone inquiries', desc: 'Prominent click-to-call buttons and contact cards' },
+                                        { title: 'Drive foot traffic to store / office', desc: 'Prominent address, branch list, and Google Map links' },
+                                        { title: 'Receive custom orders or bookings', desc: 'Encourage bulk orders or appointments' },
+                                        { title: 'Establish digital trust & heritage', desc: 'Highlight founding year, owner story, and genuine photographs' },
+                                    ].map((obj) => (
+                                        <label
+                                            key={obj.title}
+                                            className={`flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition ${
+                                                data.objectives.includes(obj.title)
+                                                    ? 'bg-indigo-50/60 border-indigo-300 ring-1 ring-indigo-200'
+                                                    : 'bg-white border-slate-200 hover:bg-slate-50'
+                                            }`}
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={data.objectives.includes(obj.title)}
+                                                onChange={() => toggleObjective(obj.title)}
+                                                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                            />
+                                            <div>
+                                                <span className="text-sm font-semibold text-slate-800 block">
+                                                    {obj.title}
+                                                </span>
+                                                <span className="text-xs text-slate-500 mt-0.5 block">
+                                                    {obj.desc}
+                                                </span>
+                                            </div>
+                                        </label>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* ============================================================== */}
+                        {/* FINAL STEP: Review & Summary (Adapts to all 3 modes)            */}
+                        {/* ============================================================== */}
+                        {currentStep === steps.length - 1 && (
+                            <div className="space-y-6">
+                                <div className="rounded-xl bg-slate-50 border border-slate-200 p-5 space-y-4">
+                                    <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                                        <div>
+                                            <h3 className="text-base font-bold text-slate-900">{data.name}</h3>
+                                            <p className="text-xs text-slate-500">{[data.category, data.city].filter(Boolean).join(' · ')}</p>
+                                        </div>
+                                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700">
+                                            {mode === 'hybrid' ? 'Hybrid Profile' : (mode === 'upload_first' ? 'Upload-first' : 'Guided Profile')}
+                                        </span>
+                                    </div>
+
+                                    <div className="grid gap-3 text-xs sm:grid-cols-2">
+                                        <div>
+                                            <span className="text-slate-400 block font-medium">Location</span>
+                                            <span className="font-semibold text-slate-700">{data.address ? `${data.address}, ${data.city}` : data.city}</span>
+                                        </div>
+                                        <div>
+                                            <span className="text-slate-400 block font-medium">Contact Phone</span>
+                                            <span className="font-semibold text-slate-700">{data.phone || 'Not provided'}</span>
+                                        </div>
+                                        <div>
+                                            <span className="text-slate-400 block font-medium">Products / Offerings</span>
+                                            <span className="font-semibold text-slate-700">
+                                                {data.products_services.filter((p) => p.name.trim()).length > 0
+                                                    ? `${data.products_services.filter((p) => p.name.trim()).length} items entered`
+                                                    : 'Deriving from uploaded evidence'}
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <span className="text-slate-400 block font-medium">Attached Files</span>
+                                            <span className="font-semibold text-slate-700">{data.files.length} document(s)</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-4">
+                                    <p className="text-xs leading-relaxed text-emerald-950 font-medium">
+                                        🛡️ <strong>Truth-First & Provenance:</strong> VerityWeb will consolidate your input with uploaded evidence. Every statement on your generated website will be grounded in verified business facts with zero fabricated claims.
                                     </p>
                                 </div>
                             </div>
@@ -640,7 +1395,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                             <div className="flex items-center gap-3">
                                 <button
                                     type="button"
-                                    onClick={() => (step > 0 ? setStep(step - 1) : window.history.back())}
+                                    onClick={() => (currentStep > 0 ? setStep(currentStep - 1) : window.history.back())}
                                     className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"
                                 >
                                     Back
@@ -650,17 +1405,11 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                     type="button"
                                     disabled={savingDraft || processing}
                                     onClick={handleSaveDraft}
-                                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
+                                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 shadow-xs hover:bg-slate-50 disabled:opacity-50"
                                     title="Save your progress as a draft and resume anytime"
                                 >
                                     {savingDraft ? (
-                                        <>
-                                            <svg className="h-4 w-4 animate-spin text-slate-500" viewBox="0 0 24 24" fill="none">
-                                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-                                            </svg>
-                                            <span>Saving draft…</span>
-                                        </>
+                                        <span>Saving draft…</span>
                                     ) : (
                                         <>
                                             <Icon name="file" className="h-4 w-4 text-slate-500" />
@@ -684,29 +1433,26 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                             </div>
 
                             <div className="flex items-center gap-3">
-                                {step < 3 ? (
+                                {currentStep < steps.length - 1 ? (
                                     <button
-                                        key={`continue-step-${step}`}
                                         type="button"
                                         disabled={!canContinue()}
                                         onClick={(e) => {
                                             e.preventDefault();
-                                            e.stopPropagation();
-                                            setStep((prev) => Math.min(prev + 1, 3));
+                                            setStep((prev) => Math.min(prev + 1, steps.length - 1));
                                         }}
-                                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-6 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-6 text-sm font-medium text-white shadow-xs hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                         Continue
                                         <Icon name="arrow" className="h-4 w-4" />
                                     </button>
                                 ) : (
                                     <button
-                                        key="submit-step-final"
                                         type="submit"
                                         disabled={processing}
-                                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-6 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
+                                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-6 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
                                     >
-                                        {processing ? 'Saving & Analyzing…' : (isEditing || currentProjectId ? 'Save Changes & Review' : 'Start Research & Verification')}
+                                        {processing ? 'Consolidating & Verifying…' : 'Review & Verify Facts'}
                                         <Icon name="arrow" className="h-4 w-4" />
                                     </button>
                                 )}

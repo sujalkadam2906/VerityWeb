@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\BusinessEvidence;
 use App\Models\BusinessFact;
 use App\Models\BusinessProject;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class WebsiteGenerationService
@@ -53,7 +54,17 @@ class WebsiteGenerationService
             $aiSections = $this->generateWithGemini($project, $facts, $eligibleSections, $categoryKey);
             if ($aiSections !== null) {
                 $validated = $this->validator->validateAndRepair($aiSections, $project);
-                return $validated['data'];
+
+                // Phase 4: AI output is only persisted when it survives the
+                // fact-integrity guard. Otherwise fall back to grounded synthesis.
+                if ($validated['is_valid']) {
+                    return $validated['data'];
+                }
+
+                Log::warning('AI section synthesis rejected by fact-integrity guard; using grounded fallback', [
+                    'project_id' => $project->id,
+                    'violations' => $validated['errors'],
+                ]);
             }
         }
 
@@ -160,12 +171,13 @@ class WebsiteGenerationService
 
     /**
      * Check if project has multi-branch evidence in text or files.
+     * Generic detection only — no business-specific locality tokens.
      */
     protected function hasBranchEvidence(BusinessProject $project): bool
     {
         $evidences = $project->evidences()->whereNotNull('extracted_text')->get();
         foreach ($evidences as $ev) {
-            if (preg_match('/(branch|outlet|tarabai|rankala|mahaveer)/i', $ev->extracted_text)) {
+            if (preg_match('/\b(branch|branches|outlet|outlets|location|locations|store|stores)\b/i', $ev->extracted_text)) {
                 return true;
             }
         }
@@ -235,32 +247,103 @@ class WebsiteGenerationService
             $facts['founder_name'] = trim($m[1]);
         }
 
-        // Branches detection
-        if (stripos($text, 'Tarabai') !== false || stripos($text, 'Rankala') !== false || stripos($text, 'Mahaveer') !== false) {
-            $facts['branches'] = [
-                [
-                    'name' => 'Tarabai Road (Main Branch & Heritage Bakery)',
-                    'address' => 'Tarabai Road, Near Mahalaxmi Temple, Kolhapur, Maharashtra',
-                    'phone' => $facts['phone'] ?? '+91 94220 45678',
-                    'hours' => '6:00 AM – 10:00 PM Daily',
-                    'badge' => 'Main Outlet & Wood-Fired Bhatti',
-                ],
-                [
-                    'name' => 'Rankala Lake Branch',
-                    'address' => 'Rankala Lake Promenade Chowk, Kolhapur, Maharashtra',
-                    'phone' => '+91 94220 45679',
-                    'hours' => '7:00 AM – 10:30 PM Daily',
-                    'badge' => 'Fresh Breads & Evening Snacks',
-                ],
-                [
-                    'name' => 'Mahaveer College Branch',
-                    'address' => 'Bhausingji Road, Mahaveer College Corner, Kolhapur, Maharashtra',
-                    'phone' => '+91 94220 45680',
-                    'hours' => '7:00 AM – 9:30 PM Daily',
-                    'badge' => 'Cakes, Cookies & Quick Bites',
-                ],
-            ];
+        // Branches: derive from THIS project's own confirmed text only.
+        // Never hardcode branch names, addresses, phone numbers or hours here.
+        $branches = $this->extractBranchesFromText($text);
+        if (!empty($branches) && empty($facts['branches'])) {
+            $facts['branches'] = $branches;
         }
+    }
+
+    /**
+     * Extract branch/location names that the project's own text actually mentions.
+     *
+     * Only names that literally appear in confirmed text are returned; no
+     * address, phone number or opening hour is ever synthesised for them.
+     *
+     * @return list<array{name: string, address: string}>
+     */
+    protected function extractBranchesFromText(string $text): array
+    {
+        if (!preg_match(
+            '/\b(?:branches?|outlets?|locations?|stores?)\b(?:\s+(?:on|at|in|near))?\s+([^.\n;!?]+)/iu',
+            $text,
+            $m
+        )) {
+            return [];
+        }
+
+        $segment = trim($m[1]);
+        $segment = (string) preg_replace('/^(?:on|at|in|near)\s+/iu', '', $segment);
+
+        // Segments that open with a verb/adjective are prose, not a branch list.
+        if ($segment === '' || preg_match('/^(?:are|is|we|our|the|open|can|will|to|and|or)\b/iu', $segment)) {
+            return [];
+        }
+
+        $parts = preg_split('/\s*,\s*|\s+and\s+/iu', $segment) ?: [];
+        $branches = [];
+
+        foreach ($parts as $part) {
+            $name = trim($part, " \t.,;:-");
+            $name = (string) preg_replace('/^(?:and|or)\s+/iu', '', $name);
+            $name = trim($name, " \t.,;:-");
+
+            if (mb_strlen($name) < 3 || !preg_match('/\p{L}/u', $name)) {
+                continue;
+            }
+            if (preg_match('/^(?:one|two|three|four|five|six|seven|eight|nine|ten|several|multiple|\d+)$/iu', $name)) {
+                continue;
+            }
+
+            $branches[] = $name;
+        }
+
+        $branches = array_values(array_unique($branches));
+
+        if (count($branches) === 0) {
+            return [];
+        }
+
+        // A single candidate must look like a real place to be treated as a branch.
+        if (count($branches) === 1 && !$this->looksLikePlace($branches[0])) {
+            return [];
+        }
+
+        return array_map(static fn (string $name): array => [
+            'name' => $name,
+            'address' => $name,
+        ], $branches);
+    }
+
+    /**
+     * Whether a single extracted candidate looks like a street/place name.
+     */
+    protected function looksLikePlace(string $value): bool
+    {
+        return (bool) preg_match(
+            '/\b(road|rd|street|st|lane|ln|chowk|nagar|colony|market|college|temple|square|avenue|cross|layout|phase|sector|ground|circle|junction|bazaar|galli|peth|park|lake|hill|garden|station|mall)\b/iu',
+            $value
+        );
+    }
+
+    /**
+     * The project's own confirmed prose: intake description/address plus text
+     * extracted from this project's evidence documents. Used as the grounding
+     * corpus for deriving products, branches and FAQs.
+     */
+    public function confirmedTextCorpus(BusinessProject $project): string
+    {
+        $evidenceText = $project->evidences()
+            ->whereNotNull('extracted_text')
+            ->pluck('extracted_text')
+            ->implode("\n\n");
+
+        return trim(implode("\n\n", array_filter([
+            $project->description,
+            $project->address,
+            $evidenceText,
+        ])));
     }
 
     /**
@@ -270,8 +353,12 @@ class WebsiteGenerationService
     {
         $name = $facts['name'] ?? $project->name;
         $city = $facts['city'] ?? $project->city;
-        $category = $facts['category'] ?? $project->category ?? 'Bakery & Confectionery';
-        $desc = $facts['description'] ?? "Serving {$city} with fresh daily baked goods and heritage recipes.";
+        $category = $facts['category'] ?? $project->category ?? 'Local business';
+        $desc = $facts['description']
+            ?? ($city ? "Welcome to {$name} in {$city}." : "Welcome to {$name}.");
+
+        // Grounding corpus: this project's own intake text + evidence text.
+        $corpus = $this->confirmedTextCorpus($project);
 
         // Use ImageClassificationService to categorize assets accurately
         $organizedAssets = $this->classifier->organizeProjectAssets($project);
@@ -283,14 +370,18 @@ class WebsiteGenerationService
         // Structured Brand Identity
         $brandIdentity = [
             'business_name' => $name,
-            'brand_tagline' => !empty($facts['founded_year']) ? "Traditional Excellence Since {$facts['founded_year']}" : "Serving {$city} with Quality & Dedication",
+            'brand_tagline' => !empty($facts['founded_year'])
+                ? "Traditional Excellence Since {$facts['founded_year']}"
+                : ($city ? "Serving {$city} with Quality & Dedication" : 'Quality & Dedication'),
             'logo_url' => $logoUrl,
             'secondary_logo_url' => $organizedAssets['secondary_logo']['url'] ?? null,
             'founded_year' => $facts['founded_year'] ?? null,
         ];
 
         // Structured Hero Section
-        $heroBadge = !empty($category) ? "{$category} in {$city}" : "Serving {$city}";
+        $heroBadge = !empty($category)
+            ? ($city ? "{$category} in {$city}" : $category)
+            : ($city ? "Serving {$city}" : 'Welcome');
         $hero = [
             'heading' => $name,
             'subheading' => $desc,
@@ -313,22 +404,24 @@ class WebsiteGenerationService
 
         $about = [
             'heading' => "About {$name}",
-            'subheading' => "Serving {$city} with dedication and authentic craftsmanship.",
+            'subheading' => $city
+                ? "Serving {$city} with dedication and authentic craftsmanship."
+                : "Dedicated to authentic craftsmanship.",
             'story_body' => $desc,
             'founder_name' => $founderName,
             'founder_image_url' => $founderUrl,
             'stats_strip' => $statsStrip,
         ];
 
-        // Build Product Showcase & Offerings
+        // Build Product Showcase & Offerings strictly from confirmed text.
         $productShowcase = ($categoryKey === 'dining' || $categoryKey === 'retail')
-            ? $this->buildBakeryProductShowcase($categoryKey, $city, $organizedAssets['food_and_products'])
+            ? $this->buildProductShowcase($name, $corpus, $organizedAssets['food_and_products'])
             : null;
         $offerings = $this->buildCategoryOfferings($categoryKey, $category, $city, $organizedAssets['food_and_products']);
         $amenities = $this->buildCategoryAmenities($categoryKey, $city, $category, $facts);
         $policies = $this->buildCategoryPolicies($categoryKey, $facts);
 
-        // Build Branches (only when verified branch information exists)
+        // Build Branches (only when the project's own text names them)
         $branches = $facts['branches'] ?? [];
 
         // Curate Gallery items (ensuring logos and duplicates are excluded)
@@ -375,8 +468,23 @@ class WebsiteGenerationService
             }
         }
 
-        // FAQs
+        // FAQs — only questions that confirmed facts can actually answer.
         $faqs = $this->buildCategoryFaqs($categoryKey, $name, $city, $facts);
+
+        // Drop sections whose underlying data is absent so navigation and
+        // layout stay consistent when information is missing.
+        $eligibleSections = array_values(array_filter(
+            $eligibleSections,
+            static function (string $section) use ($productShowcase, $branches, $faqs, $offerings): bool {
+                return match ($section) {
+                    'Product Showcase' => !empty($productShowcase),
+                    'Branches' => !empty($branches),
+                    'FAQs' => !empty($faqs),
+                    'Services', 'Menu & Specialties', 'Accommodations' => !empty($offerings),
+                    default => true,
+                };
+            }
+        ));
 
         return [
             'sections' => $eligibleSections,
@@ -425,9 +533,31 @@ class WebsiteGenerationService
     }
 
     /**
-     * Build rich categorized product showcase for bakeries.
+     * Product families used to derive a showcase from confirmed text.
+     *
+     * Every category label is built from terms that literally appear in the
+     * project's own description/evidence, so no unsupported product is ever
+     * displayed for a business that never mentioned it.
+     *
+     * @return array<string, list<string>>
      */
-    protected function buildBakeryProductShowcase(string $categoryKey, string $city, array $foodAssets): array
+    protected function productFamilies(): array
+    {
+        return [
+            'bread' => ['bread', 'breads', 'pav', 'loaf', 'loaves', 'bun', 'buns'],
+            'flaky' => ['khari', 'toast', 'rusk', 'rusks', 'puff', 'puffs', 'pastry', 'pastries', 'croissant'],
+            'cookie' => ['cookie', 'cookies', 'biscuit', 'biscuits', 'nankhatai'],
+            'cake' => ['cake', 'cakes', 'gateau'],
+            'muffin' => ['muffin', 'muffins', 'cupcake', 'cupcakes'],
+            'savory' => ['pizza', 'burger', 'sandwich', 'samosa', 'noodles', 'pasta'],
+        ];
+    }
+
+    /**
+     * Build a product showcase strictly from the project's own confirmed
+     * product text. Returns null when no confirmed product information exists.
+     */
+    protected function buildProductShowcase(string $name, string $corpus, array $foodAssets): ?array
     {
         // Map food assets by category keywords if possible
         $cakeImg = null;

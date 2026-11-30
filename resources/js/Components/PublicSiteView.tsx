@@ -167,6 +167,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
         null;
 
     const brandName = project.sections_data?.brand_identity?.business_name || project.name;
+    const foundedYear = project.sections_data?.brand_identity?.founded_year || null;
     const productShowcase = project.sections_data?.product_showcase;
     const branches = project.sections_data?.branches || [];
     const aboutData = project.sections_data?.about;
@@ -240,7 +241,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                 fontFamily: tokens.fontBody,
             }}
         >
-            <Head title={`${project.name} | ${project.city}`} />
+            <Head title={[project.name, project.city].filter(Boolean).join(' | ')} />
 
             {/* Business Website Navigation Bar */}
             <nav className={`sticky top-0 z-40 transition-all ${tokens.navClass}`}>
@@ -521,7 +522,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                             {aboutData.founder_name || 'Founder'}
                                                         </h4>
                                                         <p className="text-xs text-slate-500 mt-0.5">
-                                                            {aboutData.heading?.includes('1959') ? 'Founder · Established 1959' : 'Founder & Master Baker'}
+                                                            {foundedYear ? `Founder · Established ${foundedYear}` : 'Founder'}
                                                         </p>
                                                     </div>
                                                 </div>
@@ -750,13 +751,15 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                 <div className="mx-auto max-w-7xl">
                                     <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-12 space-y-2">
                                         <span className="text-xs font-bold tracking-widest uppercase" style={{ color: tokens.accentPrimary }}>
-                                            Visit Us In {project.city}
+                                            {project.city ? `Visit Us In ${project.city}` : 'Visit Us'}
                                         </span>
                                         <h2 style={{ fontFamily: tokens.fontHeading }} className={`${isMobile ? 'text-2xl' : 'text-3xl sm:text-4xl'} font-bold`}>
-                                            Our Bakery Outlets & Branches
+                                            Our Locations &amp; Branches
                                         </h2>
                                         <p className="text-xs sm:text-sm" style={{ color: tokens.textMuted }}>
-                                            Fresh daily bakes available across three convenient Kolhapur locations.
+                                            {project.city
+                                                ? `${branches.length} convenient location${branches.length === 1 ? '' : 's'} in ${project.city}.`
+                                                : `${branches.length} convenient location${branches.length === 1 ? '' : 's'}.`}
                                         </p>
                                     </div>
 
@@ -1055,7 +1058,7 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                 We Look Forward to Your Visit
                                             </h2>
                                             <p className="text-xs sm:text-sm leading-relaxed" style={{ color: tokens.textSecondary }}>
-                                                Located in {project.city}. Use the contact details below for direct inquiries.
+                                                {project.city ? `Located in ${project.city}. ` : ''}Use the contact details below for direct inquiries.
                                             </p>
 
                                             <div className="space-y-4 pt-2 text-xs sm:text-sm">

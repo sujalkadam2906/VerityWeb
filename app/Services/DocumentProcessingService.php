@@ -170,9 +170,13 @@ class DocumentProcessingService
             );
 
             $metadata['category'] = $classification['category'];
+            $metadata['sub_category'] = $classification['sub_category'] ?? null;
             $metadata['confidence'] = $classification['confidence'];
+            $metadata['quality_score'] = $classification['quality_score'] ?? 0.80;
             $metadata['label'] = $classification['label'];
             $metadata['tags'] = $classification['tags'];
+            $metadata['is_usable'] = $classification['is_usable'] ?? true;
+            $metadata['model_used'] = $classification['model_used'] ?? null;
         }
 
         // Enforce column bounds and UTF-8 validity for PostgreSQL compatibility

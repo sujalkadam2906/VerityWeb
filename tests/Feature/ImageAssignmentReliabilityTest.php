@@ -310,4 +310,52 @@ class ImageAssignmentReliabilityTest extends TestCase
         $this->assertNotEmpty($result['category']);
         $this->assertNotEmpty($result['label']);
     }
+
+    /**
+     * Test 8: Scrambled CDN filenames and assets with null sub_category are accurately resolved.
+     */
+    public function test_scrambled_cdn_filenames_and_retroactive_metadata(): void
+    {
+        $project = BusinessProject::create([
+            'user_id' => $this->user->id,
+            'name' => 'The Hindustan Bakery',
+            'city' => 'Kolhapur',
+            'category' => 'Bakery & Confectionery',
+            'slug' => 'hindustan-bakery-scrambled-test',
+            'description' => 'Fresh breads, khari, cookies, cakes, and muffins.',
+        ]);
+
+        // Create assets with scrambled names and empty sub_category in metadata (simulating old uploads)
+        $bread = $this->createImageEvidence($project, 'vffdvfvf-100.webp', 'food', null);
+        $cake = $this->createImageEvidence($project, 'njdcfdv-100.webp', 'food', null);
+        $khari = $this->createImageEvidence($project, 'vfdvfdv-100.webp', 'food', null);
+        $cookies = $this->createImageEvidence($project, 'fdvfdvdf-100.webp', 'food', null);
+        $muffins = $this->createImageEvidence($project, 'vdfvfv-100.webp', 'food', null);
+
+        $organized = $this->classifier->organizeProjectAssets($project);
+        $site = $this->generator->generateBaselineWebsite($project);
+
+        $productShowcase = $site['product_showcase'] ?? [];
+        $this->assertNotEmpty($productShowcase);
+        $categories = $productShowcase['categories'] ?? [];
+        $this->assertCount(5, $categories);
+
+        $cardImages = [];
+        foreach ($categories as $cat) {
+            if (!empty($cat['image_url'])) {
+                $cardImages[] = $cat['image_url'];
+            }
+        }
+
+        // Each category must have received its unique image with no duplicates
+        $this->assertCount(5, $cardImages);
+        $this->assertEquals(count($cardImages), count(array_unique($cardImages)));
+
+        // Verify correct files assigned: bread → vffdvfvf, khari → vfdvfdv, cookies → fdvfdvdf, cake → njdcfdv, muffins → vdfvfv
+        $this->assertStringContainsString((string)$bread->id, $categories[0]['image_url']);
+        $this->assertStringContainsString((string)$khari->id, $categories[1]['image_url']);
+        $this->assertStringContainsString((string)$cookies->id, $categories[2]['image_url']);
+        $this->assertStringContainsString((string)$cake->id, $categories[3]['image_url']);
+        $this->assertStringContainsString((string)$muffins->id, $categories[4]['image_url']);
+    }
 }

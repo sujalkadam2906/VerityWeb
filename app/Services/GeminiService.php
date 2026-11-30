@@ -15,7 +15,7 @@ class GeminiService
     public function __construct()
     {
         $this->apiKey = config('services.gemini.api_key');
-        $this->model = config('services.gemini.model', 'gemini-1.5-flash');
+        $this->model = config('services.gemini.model', 'gemini-flash-lite-latest');
         $this->timeout = (int) config('services.gemini.timeout', 30);
     }
 
@@ -253,6 +253,14 @@ PROMPT;
                         return $candidates[0]['content']['parts'][0]['text'];
                     }
                     return null;
+                }
+
+                // Handle deprecated/not-found model (404) by falling back to stable flash-lite
+                if ($status === 404 && $this->model !== 'gemini-flash-lite-latest') {
+                    Log::info("Gemini model {$this->model} returned 404, falling back to gemini-flash-lite-latest");
+                    $this->model = 'gemini-flash-lite-latest';
+                    $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent?key={$this->apiKey}";
+                    continue;
                 }
 
                 // Handle Rate Limits (429) or Service Unavailable (503)

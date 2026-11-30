@@ -444,16 +444,16 @@ export default function Create({ project, existingFiles = [], isEditing = false 
 
             <div className="mx-auto max-w-3xl">
                 {/* Mode Selector Tabs (Switch anytime without losing data) */}
-                <div className="mb-6 rounded-2xl border border-slate-200 bg-slate-50/80 p-2 shadow-xs">
+                <div className="mb-6 rounded-2xl border border-app-border bg-app-elevated p-2 shadow-xs">
                     <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-                        <div className="flex w-full sm:w-auto items-center gap-1.5 p-1 bg-white rounded-xl border border-slate-200 shadow-xs">
+                        <div className="flex w-full sm:w-auto items-center gap-1.5 p-1 bg-app-surface rounded-xl border border-app-border shadow-xs">
                             <button
                                 type="button"
                                 onClick={() => handleSwitchMode('hybrid')}
                                 className={`flex-1 sm:flex-none flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all ${
                                     mode === 'hybrid'
-                                        ? 'bg-indigo-600 text-white shadow-sm'
-                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                                        ? 'bg-app-accent text-app-accent-text shadow-sm'
+                                        : 'text-app-secondary hover:text-app-primary hover:bg-app-elevated'
                                 }`}
                             >
                                 <span className="text-sm">✨</span>
@@ -465,8 +465,8 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                 onClick={() => handleSwitchMode('upload_first')}
                                 className={`flex-1 sm:flex-none flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all ${
                                     mode === 'upload_first'
-                                        ? 'bg-indigo-600 text-white shadow-sm'
-                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                                        ? 'bg-app-accent text-app-accent-text shadow-sm'
+                                        : 'text-app-secondary hover:text-app-primary hover:bg-app-elevated'
                                 }`}
                             >
                                 <span className="text-sm">📄</span>
@@ -478,8 +478,8 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                 onClick={() => handleSwitchMode('guided_first')}
                                 className={`flex-1 sm:flex-none flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all ${
                                     mode === 'guided_first'
-                                        ? 'bg-indigo-600 text-white shadow-sm'
-                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                                        ? 'bg-app-accent text-app-accent-text shadow-sm'
+                                        : 'text-app-secondary hover:text-app-primary hover:bg-app-elevated'
                                 }`}
                             >
                                 <span className="text-sm">📝</span>
@@ -487,7 +487,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                             </button>
                         </div>
 
-                        <span className="text-[11px] text-slate-500 font-medium px-2 text-center sm:text-right">
+                        <span className="text-xs text-app-secondary font-medium px-2 text-center sm:text-right">
                             {mode === 'hybrid' && 'Upload files + interactive questions for missing facts'}
                             {mode === 'upload_first' && 'Fastest if you already have brochures, menus & URLs'}
                             {mode === 'guided_first' && 'Step-by-step setup without needing any files'}
@@ -496,7 +496,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                 </div>
 
                 {/* Progress Stepper */}
-                <div className="mb-6 flex overflow-x-auto border-b border-slate-200 pb-2 scrollbar-none">
+                <div className="mb-6 flex overflow-x-auto border-b border-app-border pb-3 scrollbar-none">
                     <div className="flex items-center min-w-full justify-between gap-1">
                         {steps.map((st, i) => (
                             <button
@@ -505,18 +505,20 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                 onClick={() => i < currentStep && setStep(i)}
                                 disabled={i > currentStep}
                                 className={`flex flex-col items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors shrink-0 ${
-                                    i <= currentStep
-                                        ? 'text-indigo-700'
-                                        : 'text-slate-400'
+                                    i === currentStep
+                                        ? 'text-app-accent font-semibold'
+                                        : i < currentStep
+                                        ? 'text-app-primary hover:text-app-accent'
+                                        : 'text-app-secondary/80'
                                 }`}
                             >
                                 <span
-                                    className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
+                                    className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold transition-all ${
                                         i < currentStep
                                             ? 'bg-emerald-600 text-white'
                                             : i === currentStep
-                                            ? 'bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-200'
-                                            : 'bg-slate-100 text-slate-500'
+                                            ? 'bg-app-accent text-app-accent-text shadow-sm ring-2 ring-app-accent/30'
+                                            : 'bg-app-elevated text-app-secondary border border-app-border'
                                     }`}
                                 >
                                     {i < currentStep ? '✓' : i + 1}
@@ -528,13 +530,13 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                 </div>
 
                 {/* Main Form Card */}
-                <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
+                <section className="rounded-2xl border border-app-border bg-app-elevated p-6 sm:p-8 shadow-sm">
                     {hasAnyErrors && (
-                        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 shadow-sm animate-in fade-in duration-200">
-                            <div className="flex items-center gap-2 font-semibold text-red-900">
+                        <div className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400 shadow-sm animate-in fade-in duration-200">
+                            <div className="flex items-center gap-2 font-semibold text-red-300">
                                 <span>⚠️ Required details missing</span>
                             </div>
-                            <ul className="mt-2 list-disc list-inside space-y-1 text-xs text-red-700 font-medium">
+                            <ul className="mt-2 list-disc list-inside space-y-1 text-xs text-red-300 font-medium">
                                 {Object.entries(errors).map(([k, msg]) => (
                                     <li key={k}>{msg}</li>
                                 ))}
@@ -544,13 +546,13 @@ export default function Create({ project, existingFiles = [], isEditing = false 
 
                     {/* Step Header */}
                     <div className="mb-7">
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-app-accent">
                             Step {currentStep + 1} of {steps.length} · {steps[currentStep].label}
                         </p>
-                        <h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+                        <h2 className="mt-1 text-2xl font-semibold tracking-tight text-app-primary">
                             {steps[currentStep].title}
                         </h2>
-                        <p className="mt-1.5 text-sm text-slate-500">
+                        <p className="mt-1.5 text-sm text-app-secondary">
                             {steps[currentStep].subtitle}
                         </p>
                     </div>
@@ -562,7 +564,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                         {currentStep === 0 && (
                             <div className="space-y-5">
                                 <div>
-                                    <label htmlFor="name" className="block text-sm font-medium text-slate-700">
+                                    <label htmlFor="name" className="block text-sm font-semibold text-app-primary">
                                         Business name <span className="text-red-500">*</span>
                                     </label>
                                     <input
@@ -572,15 +574,15 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                         value={data.name}
                                         onChange={(e) => setData('name', e.target.value)}
                                         placeholder="e.g. Hindustan Bakery"
-                                        className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                        className="mt-2 min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3.5 text-sm text-app-primary placeholder:text-app-muted/70 outline-none focus:border-app-accent focus:ring-1 focus:ring-app-accent transition-colors"
                                         required
                                     />
-                                    {errors.name && <p className="mt-1 text-xs text-red-600">{errors.name}</p>}
+                                    {errors.name && <p className="mt-1 text-xs text-red-500">{errors.name}</p>}
                                 </div>
 
                                 <div className="grid gap-5 sm:grid-cols-2">
                                     <div>
-                                        <label htmlFor="city" className="block text-sm font-medium text-slate-700">
+                                        <label htmlFor="city" className="block text-sm font-semibold text-app-primary">
                                             City <span className="text-red-500">*</span>
                                         </label>
                                         <input
@@ -590,15 +592,15 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                             value={data.city}
                                             onChange={(e) => setData('city', e.target.value)}
                                             placeholder="e.g. Kolhapur"
-                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                            className="mt-2 min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3.5 text-sm text-app-primary placeholder:text-app-muted/70 outline-none focus:border-app-accent focus:ring-1 focus:ring-app-accent transition-colors"
                                             required
                                         />
-                                        {errors.city && <p className="mt-1 text-xs text-red-600">{errors.city}</p>}
+                                        {errors.city && <p className="mt-1 text-xs text-red-500">{errors.city}</p>}
                                     </div>
 
                                     <div>
-                                        <label htmlFor="category" className="block text-sm font-medium text-slate-700">
-                                            Category <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                        <label htmlFor="category" className="block text-sm font-semibold text-app-primary">
+                                            Category <span className="text-xs text-app-muted font-normal ml-1">· Optional</span>
                                         </label>
                                         <input
                                             id="category"
@@ -607,15 +609,15 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                             value={data.category}
                                             onChange={(e) => setData('category', e.target.value)}
                                             placeholder="e.g. Bakery & Confectionery"
-                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                            className="mt-2 min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3.5 text-sm text-app-primary placeholder:text-app-muted/70 outline-none focus:border-app-accent focus:ring-1 focus:ring-app-accent transition-colors"
                                         />
                                     </div>
                                 </div>
 
                                 <div className="grid gap-5 sm:grid-cols-2">
                                     <div>
-                                        <label htmlFor="founded_year" className="block text-sm font-medium text-slate-700">
-                                            Year established <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                        <label htmlFor="founded_year" className="block text-sm font-semibold text-app-primary">
+                                            Year established <span className="text-xs text-app-muted font-normal ml-1">· Optional</span>
                                         </label>
                                         <input
                                             id="founded_year"
@@ -624,13 +626,13 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                             value={data.founded_year}
                                             onChange={(e) => setData('founded_year', e.target.value)}
                                             placeholder="e.g. 1959"
-                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                            className="mt-2 min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3.5 text-sm text-app-primary placeholder:text-app-muted/70 outline-none focus:border-app-accent focus:ring-1 focus:ring-app-accent transition-colors"
                                         />
                                     </div>
 
                                     <div>
-                                        <label htmlFor="phone_step0" className="block text-sm font-medium text-slate-700">
-                                            Phone number <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                        <label htmlFor="phone_step0" className="block text-sm font-semibold text-app-primary">
+                                            Phone number <span className="text-xs text-app-muted font-normal ml-1">· Optional</span>
                                         </label>
                                         <input
                                             id="phone_step0"
@@ -639,14 +641,14 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                             value={data.phone}
                                             onChange={(e) => setData('phone', e.target.value)}
                                             placeholder="e.g. +91 91560 87986"
-                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                            className="mt-2 min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3.5 text-sm text-app-primary placeholder:text-app-muted/70 outline-none focus:border-app-accent focus:ring-1 focus:ring-app-accent transition-colors"
                                         />
                                     </div>
                                 </div>
 
                                 <div>
-                                    <label htmlFor="description" className="block text-sm font-medium text-slate-700">
-                                        Short business description <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                    <label htmlFor="description" className="block text-sm font-semibold text-app-primary">
+                                        Short business description <span className="text-xs text-app-muted font-normal ml-1">· Optional</span>
                                     </label>
                                     <textarea
                                         id="description"
@@ -655,7 +657,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                         onChange={(e) => setData('description', e.target.value)}
                                         placeholder="Brief overview of your business heritage, signature crafts, or services."
                                         rows={3}
-                                        className="mt-2 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                        className="mt-2 w-full rounded-lg border border-app-border bg-app-elevated p-3 text-sm text-app-primary placeholder:text-app-muted/70 outline-none focus:border-app-accent focus:ring-1 focus:ring-app-accent transition-colors"
                                     />
                                 </div>
                             </div>
@@ -670,18 +672,18 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                 <div
                                     onDragOver={(e) => e.preventDefault()}
                                     onDrop={handleFileDrop}
-                                    className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-indigo-200 bg-indigo-50/30 p-8 text-center transition hover:border-indigo-400"
+                                    className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-app-accent/40 bg-app-elevated/40 p-8 text-center transition hover:border-app-accent"
                                 >
-                                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-100 text-indigo-600 mb-3">
+                                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-app-accent-light text-app-accent mb-3">
                                         <Icon name="file" className="h-6 w-6" />
                                     </div>
-                                    <p className="text-sm font-semibold text-slate-800">
+                                    <p className="text-sm font-semibold text-app-primary">
                                         Drop your business PDFs, menus, brochures, or photos here
                                     </p>
-                                    <p className="mt-1 text-xs text-slate-500">
+                                    <p className="mt-1 text-xs text-app-secondary">
                                         Supports PDF, JPG, PNG, WEBP up to 10MB each
                                     </p>
-                                    <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700">
+                                    <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-app-accent px-4 py-2 text-xs font-semibold text-app-accent-text shadow-xs hover:bg-app-accent-hover transition-colors">
                                         <span>Browse files</span>
                                         <input
                                             type="file"
@@ -696,19 +698,19 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                 {/* Attached Files List */}
                                 {data.files.length > 0 && (
                                     <div className="space-y-2">
-                                        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                        <h4 className="text-xs font-semibold uppercase tracking-wider text-app-secondary">
                                             Files ready to process ({data.files.length})
                                         </h4>
-                                        <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                                        <div className="divide-y divide-app-border rounded-lg border border-app-border bg-app-elevated">
                                             {data.files.map((file, idx) => (
                                                 <div key={idx} className="flex items-center justify-between p-3 text-xs">
-                                                    <span className="font-medium text-slate-700 truncate max-w-sm">
+                                                    <span className="font-medium text-app-primary truncate max-w-sm">
                                                         📄 {file.name}
                                                     </span>
                                                     <button
                                                         type="button"
                                                         onClick={() => removeFile(idx)}
-                                                        className="text-red-500 hover:text-red-700 font-medium"
+                                                        className="text-red-400 hover:text-red-300 font-medium"
                                                     >
                                                         Remove
                                                     </button>
@@ -719,8 +721,8 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                 )}
 
                                 {/* Online Links */}
-                                <div className="space-y-3 pt-4 border-t border-slate-100">
-                                    <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                <div className="space-y-3 pt-4 border-t border-app-border">
+                                    <h4 className="text-xs font-semibold uppercase tracking-wider text-app-secondary">
                                         Online presence & social links
                                     </h4>
                                     {data.links.map((link, idx) => (
@@ -730,13 +732,13 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                             value={link}
                                             onChange={(e) => updateLink(idx, e.target.value)}
                                             placeholder={['https://yourwebsite.com', 'Google Maps profile URL', 'Instagram profile URL'][idx] || 'https://'}
-                                            className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                            className="min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3.5 text-sm text-app-primary placeholder:text-app-muted/70 outline-none focus:border-app-accent focus:ring-1 focus:ring-app-accent transition-colors"
                                         />
                                     ))}
                                     <button
                                         type="button"
                                         onClick={addLink}
-                                        className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                                        className="text-xs font-semibold text-app-accent hover:underline inline-flex items-center gap-1"
                                     >
                                         + Add another link
                                     </button>
@@ -749,8 +751,8 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                         {/* ============================================================== */}
                         {mode === 'hybrid' && currentStep === 1 && (
                             <div className="space-y-6">
-                                <div className="rounded-xl bg-indigo-50/70 border border-indigo-100 p-4">
-                                    <p className="text-xs text-indigo-950 font-medium leading-relaxed">
+                                <div className="rounded-xl bg-app-accent-light/30 border border-app-accent/30 p-4">
+                                    <p className="text-xs text-app-primary font-medium leading-relaxed">
                                         💡 <strong>Hybrid Advantage:</strong> Uploading brochures, menus, or photos allows our AI to pre-fill your business facts automatically. Any details missing from your documents will be requested in the next quick steps.
                                     </p>
                                 </div>
@@ -759,18 +761,18 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                 <div
                                     onDragOver={(e) => e.preventDefault()}
                                     onDrop={handleFileDrop}
-                                    className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-indigo-200 bg-white p-8 text-center transition hover:border-indigo-400"
+                                    className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-app-accent/40 bg-app-elevated/40 p-8 text-center transition hover:border-app-accent"
                                 >
-                                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-100 text-indigo-600 mb-3">
+                                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-app-accent-light text-app-accent mb-3">
                                         <Icon name="file" className="h-6 w-6" />
                                     </div>
-                                    <p className="text-sm font-semibold text-slate-800">
+                                    <p className="text-sm font-semibold text-app-primary">
                                         Drag & drop PDFs, brochures, photos, or menus
                                     </p>
-                                    <p className="mt-1 text-xs text-slate-500">
+                                    <p className="mt-1 text-xs text-app-secondary">
                                         PDF, JPG, PNG, WEBP (Max 10MB per file)
                                     </p>
-                                    <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700">
+                                    <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-app-accent px-4 py-2 text-xs font-semibold text-app-accent-text shadow-xs hover:bg-app-accent-hover transition-colors">
                                         <span>Browse files</span>
                                         <input
                                             type="file"
@@ -783,16 +785,16 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                 </div>
 
                                 {data.files.length > 0 && (
-                                    <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                                    <div className="divide-y divide-app-border rounded-lg border border-app-border bg-app-elevated">
                                         {data.files.map((file, idx) => (
                                             <div key={idx} className="flex items-center justify-between p-3 text-xs">
-                                                <span className="font-medium text-slate-700 truncate max-w-sm">
+                                                <span className="font-medium text-app-primary truncate max-w-sm">
                                                     📄 {file.name}
                                                 </span>
                                                 <button
                                                     type="button"
                                                     onClick={() => removeFile(idx)}
-                                                    className="text-red-500 hover:text-red-700 font-medium"
+                                                    className="text-red-400 hover:text-red-300 font-medium"
                                                 >
                                                     Remove
                                                 </button>
@@ -803,7 +805,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
 
                                 {/* Online Presence Links */}
                                 <div className="space-y-3 pt-3">
-                                    <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                    <h4 className="text-xs font-semibold uppercase tracking-wider text-app-secondary">
                                         Existing online links (Optional)
                                     </h4>
                                     {data.links.map((link, idx) => (
@@ -813,13 +815,13 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                             value={link}
                                             onChange={(e) => updateLink(idx, e.target.value)}
                                             placeholder={['https://yourwebsite.com', 'Google Business URL', 'Instagram URL'][idx] || 'https://'}
-                                            className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                            className="min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3.5 text-sm text-app-primary placeholder:text-app-muted/70 outline-none focus:border-app-accent focus:ring-1 focus:ring-app-accent transition-colors"
                                         />
                                     ))}
                                     <button
                                         type="button"
                                         onClick={addLink}
-                                        className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                                        className="text-xs font-semibold text-app-accent hover:underline inline-flex items-center gap-1"
                                     >
                                         + Add another link
                                     </button>
@@ -833,8 +835,8 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                         {((mode === 'guided_first' && currentStep === 1) || (mode === 'hybrid' && currentStep === 2)) && (
                             <div className="space-y-5">
                                 <div>
-                                    <label htmlFor="address" className="block text-sm font-medium text-slate-700">
-                                        Complete street address <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                    <label htmlFor="address" className="block text-sm font-medium text-app-primary">
+                                        Complete street address <span className="text-xs text-app-muted font-normal">· Optional</span>
                                     </label>
                                     <input
                                         id="address"
@@ -842,13 +844,13 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                         value={data.address}
                                         onChange={(e) => setData('address', e.target.value)}
                                         placeholder="e.g. 3148 'A' Ward, Tarabai Road"
-                                        className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                        className="mt-2 min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3 text-sm text-app-primary placeholder:text-app-muted outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30"
                                     />
                                 </div>
 
                                 <div className="grid gap-5 sm:grid-cols-3">
                                     <div>
-                                        <label htmlFor="loc_city" className="block text-sm font-medium text-slate-700">
+                                        <label htmlFor="loc_city" className="block text-sm font-medium text-app-primary">
                                             City <span className="text-red-500">*</span>
                                         </label>
                                         <input
@@ -857,14 +859,14 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                             value={data.city}
                                             onChange={(e) => setData('city', e.target.value)}
                                             placeholder="e.g. Kolhapur"
-                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                            className="mt-2 min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3 text-sm text-app-primary placeholder:text-app-muted outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30"
                                             required
                                         />
                                     </div>
 
                                     <div>
-                                        <label htmlFor="state" className="block text-sm font-medium text-slate-700">
-                                            State <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                        <label htmlFor="state" className="block text-sm font-medium text-app-primary">
+                                            State <span className="text-xs text-app-muted font-normal">· Optional</span>
                                         </label>
                                         <input
                                             id="state"
@@ -872,13 +874,13 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                             value={data.state}
                                             onChange={(e) => setData('state', e.target.value)}
                                             placeholder="e.g. Maharashtra"
-                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                            className="mt-2 min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3 text-sm text-app-primary placeholder:text-app-muted outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30"
                                         />
                                     </div>
 
                                     <div>
-                                        <label htmlFor="pincode" className="block text-sm font-medium text-slate-700">
-                                            PIN code <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                        <label htmlFor="pincode" className="block text-sm font-medium text-app-primary">
+                                            PIN code <span className="text-xs text-app-muted font-normal">· Optional</span>
                                         </label>
                                         <input
                                             id="pincode"
@@ -886,15 +888,15 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                             value={data.pincode}
                                             onChange={(e) => setData('pincode', e.target.value)}
                                             placeholder="e.g. 416012"
-                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                            className="mt-2 min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3 text-sm text-app-primary placeholder:text-app-muted outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30"
                                         />
                                     </div>
                                 </div>
 
                                 <div className="grid gap-5 sm:grid-cols-2">
                                     <div>
-                                        <label htmlFor="phone_loc" className="block text-sm font-medium text-slate-700">
-                                            Primary phone number <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                        <label htmlFor="phone_loc" className="block text-sm font-medium text-app-primary">
+                                            Primary phone number <span className="text-xs text-app-muted font-normal">· Optional</span>
                                         </label>
                                         <input
                                             id="phone_loc"
@@ -902,13 +904,13 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                             value={data.phone}
                                             onChange={(e) => setData('phone', e.target.value)}
                                             placeholder="e.g. +91 91560 87986"
-                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                            className="mt-2 min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3 text-sm text-app-primary placeholder:text-app-muted outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30"
                                         />
                                     </div>
 
                                     <div>
-                                        <label htmlFor="whatsapp" className="block text-sm font-medium text-slate-700">
-                                            WhatsApp number <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                        <label htmlFor="whatsapp" className="block text-sm font-medium text-app-primary">
+                                            WhatsApp number <span className="text-xs text-app-muted font-normal">· Optional</span>
                                         </label>
                                         <input
                                             id="whatsapp"
@@ -916,14 +918,14 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                             value={data.whatsapp}
                                             onChange={(e) => setData('whatsapp', e.target.value)}
                                             placeholder="e.g. +91 91560 87986"
-                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                            className="mt-2 min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3 text-sm text-app-primary placeholder:text-app-muted outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30"
                                         />
                                     </div>
                                 </div>
 
                                 <div>
-                                    <label htmlFor="email" className="block text-sm font-medium text-slate-700">
-                                        Business email <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                    <label htmlFor="email" className="block text-sm font-medium text-app-primary">
+                                        Business email <span className="text-xs text-app-muted font-normal">· Optional</span>
                                     </label>
                                     <input
                                         id="email"
@@ -931,7 +933,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                         value={data.email}
                                         onChange={(e) => setData('email', e.target.value)}
                                         placeholder="e.g. info@hindustanbakery.com"
-                                        className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                        className="mt-2 min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3 text-sm text-app-primary placeholder:text-app-muted outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30"
                                     />
                                 </div>
                             </div>
@@ -944,8 +946,8 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                             <div className="space-y-5">
                                 <div className="grid gap-5 sm:grid-cols-2">
                                     <div>
-                                        <label htmlFor="phone_c2" className="block text-sm font-medium text-slate-700">
-                                            Primary phone <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                        <label htmlFor="phone_c2" className="block text-sm font-medium text-app-primary">
+                                            Primary phone <span className="text-xs text-app-muted font-normal">· Optional</span>
                                         </label>
                                         <input
                                             id="phone_c2"
@@ -953,13 +955,13 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                             value={data.phone}
                                             onChange={(e) => setData('phone', e.target.value)}
                                             placeholder="e.g. +91 91560 87986"
-                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                            className="mt-2 min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3 text-sm text-app-primary placeholder:text-app-muted outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30"
                                         />
                                     </div>
 
                                     <div>
-                                        <label htmlFor="whatsapp_c2" className="block text-sm font-medium text-slate-700">
-                                            WhatsApp number <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                        <label htmlFor="whatsapp_c2" className="block text-sm font-medium text-app-primary">
+                                            WhatsApp number <span className="text-xs text-app-muted font-normal">· Optional</span>
                                         </label>
                                         <input
                                             id="whatsapp_c2"
@@ -967,14 +969,14 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                             value={data.whatsapp}
                                             onChange={(e) => setData('whatsapp', e.target.value)}
                                             placeholder="e.g. +91 91560 87986"
-                                            className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                            className="mt-2 min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3 text-sm text-app-primary placeholder:text-app-muted outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30"
                                         />
                                     </div>
                                 </div>
 
                                 <div>
-                                    <label htmlFor="email_c2" className="block text-sm font-medium text-slate-700">
-                                        Email address <span className="text-xs text-slate-400 font-normal">· Optional</span>
+                                    <label htmlFor="email_c2" className="block text-sm font-medium text-app-primary">
+                                        Email address <span className="text-xs text-app-muted font-normal">· Optional</span>
                                     </label>
                                     <input
                                         id="email_c2"
@@ -982,12 +984,12 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                         value={data.email}
                                         onChange={(e) => setData('email', e.target.value)}
                                         placeholder="e.g. contact@business.com"
-                                        className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                        className="mt-2 min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3 text-sm text-app-primary placeholder:text-app-muted outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30"
                                     />
                                 </div>
 
                                 <div className="space-y-3 pt-3">
-                                    <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                    <h4 className="text-xs font-semibold uppercase tracking-wider text-app-secondary">
                                         Social & web links
                                     </h4>
                                     {data.links.map((link, idx) => (
@@ -997,13 +999,13 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                             value={link}
                                             onChange={(e) => updateLink(idx, e.target.value)}
                                             placeholder={['Website URL', 'Google Business URL', 'Instagram URL'][idx] || 'https://'}
-                                            className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                            className="min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3 text-sm text-app-primary placeholder:text-app-muted outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30"
                                         />
                                     ))}
                                     <button
                                         type="button"
                                         onClick={addLink}
-                                        className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                                        className="text-xs font-semibold text-app-accent hover:text-app-accent"
                                     >
                                         + Add another link
                                     </button>
@@ -1017,13 +1019,13 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                         {((mode === 'guided_first' && currentStep === 3) || (mode === 'hybrid' && currentStep === 3)) && (
                             <div className="space-y-6">
                                 <div className="flex items-center justify-between">
-                                    <h3 className="text-sm font-semibold text-slate-800">
+                                    <h3 className="text-sm font-semibold text-app-primary">
                                         Products & Services ({data.products_services.length})
                                     </h3>
                                     <button
                                         type="button"
                                         onClick={addProduct}
-                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-3 py-1.5 rounded-lg border border-indigo-200"
+                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-app-accent hover:text-app-accent bg-app-accent-light px-3 py-1.5 rounded-lg border border-app-accent/30"
                                     >
                                         + Add another item
                                     </button>
@@ -1031,9 +1033,9 @@ export default function Create({ project, existingFiles = [], isEditing = false 
 
                                 <div className="space-y-4">
                                     {data.products_services.map((prod, pIdx) => (
-                                        <div key={pIdx} className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3">
+                                        <div key={pIdx} className="rounded-xl border border-app-border bg-app-elevated p-4 space-y-3">
                                             <div className="flex items-center justify-between">
-                                                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                                                <span className="text-xs font-bold uppercase tracking-wider text-app-secondary">
                                                     Item #{pIdx + 1}
                                                 </span>
                                                 <button
@@ -1047,7 +1049,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
 
                                             <div className="grid gap-3 sm:grid-cols-2">
                                                 <div>
-                                                    <label className="block text-xs font-medium text-slate-700">
+                                                    <label className="block text-xs font-medium text-app-primary">
                                                         Item name
                                                     </label>
                                                     <input
@@ -1055,12 +1057,12 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                                         value={prod.name}
                                                         onChange={(e) => updateProduct(pIdx, 'name', e.target.value)}
                                                         placeholder="e.g. Classic Milk Bread"
-                                                        className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                                        className="mt-1 min-h-10 w-full rounded-lg border border-app-border bg-app-elevated px-3 text-xs text-app-primary outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30"
                                                     />
                                                 </div>
 
                                                 <div>
-                                                    <label className="block text-xs font-medium text-slate-700">
+                                                    <label className="block text-xs font-medium text-app-primary">
                                                         Price or range (Optional)
                                                     </label>
                                                     <input
@@ -1068,14 +1070,14 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                                         value={prod.price}
                                                         onChange={(e) => updateProduct(pIdx, 'price', e.target.value)}
                                                         placeholder="e.g. ₹40 / loaf"
-                                                        className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                                        className="mt-1 min-h-10 w-full rounded-lg border border-app-border bg-app-elevated px-3 text-xs text-app-primary outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30"
                                                     />
                                                 </div>
                                             </div>
 
                                             <div className="grid gap-3 sm:grid-cols-2">
                                                 <div>
-                                                    <label className="block text-xs font-medium text-slate-700">
+                                                    <label className="block text-xs font-medium text-app-primary">
                                                         Category
                                                     </label>
                                                     <input
@@ -1083,7 +1085,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                                         value={prod.category}
                                                         onChange={(e) => updateProduct(pIdx, 'category', e.target.value)}
                                                         placeholder="e.g. Fresh Breads"
-                                                        className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                                        className="mt-1 min-h-10 w-full rounded-lg border border-app-border bg-app-elevated px-3 text-xs text-app-primary outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30"
                                                     />
                                                 </div>
 
@@ -1093,16 +1095,16 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                                         id={`specialty_${pIdx}`}
                                                         checked={prod.is_specialty}
                                                         onChange={(e) => updateProduct(pIdx, 'is_specialty', e.target.checked)}
-                                                        className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                                        className="h-4 w-4 rounded border-app-border text-app-accent focus:ring-app-accent/30"
                                                     />
-                                                    <label htmlFor={`specialty_${pIdx}`} className="text-xs font-medium text-slate-700 cursor-pointer">
+                                                    <label htmlFor={`specialty_${pIdx}`} className="text-xs font-medium text-app-primary cursor-pointer">
                                                         Highlight as Signature Specialty
                                                     </label>
                                                 </div>
                                             </div>
 
                                             <div>
-                                                <label className="block text-xs font-medium text-slate-700">
+                                                <label className="block text-xs font-medium text-app-primary">
                                                     Short description
                                                 </label>
                                                 <input
@@ -1110,7 +1112,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                                     value={prod.desc}
                                                     onChange={(e) => updateProduct(pIdx, 'desc', e.target.value)}
                                                     placeholder="e.g. Golden-crusted sandwich loaf baked daily at 6 AM."
-                                                    className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                                    className="mt-1 min-h-10 w-full rounded-lg border border-app-border bg-app-elevated px-3 text-xs text-app-primary outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30"
                                                 />
                                             </div>
                                         </div>
@@ -1118,12 +1120,12 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                 </div>
 
                                 {/* Operations Quick Inputs */}
-                                <div className="space-y-4 pt-4 border-t border-slate-100">
-                                    <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                <div className="space-y-4 pt-4 border-t border-app-border-subtle">
+                                    <h4 className="text-xs font-semibold uppercase tracking-wider text-app-secondary">
                                         Operating hours & schedule
                                     </h4>
                                     <div>
-                                        <label className="block text-xs font-medium text-slate-700">
+                                        <label className="block text-xs font-medium text-app-primary">
                                             Opening hours
                                         </label>
                                         <input
@@ -1131,7 +1133,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                             value={data.hours}
                                             onChange={(e) => setData('hours', e.target.value)}
                                             placeholder="e.g. Daily: 7:00 AM – 9:30 PM"
-                                            className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                            className="mt-1 min-h-10 w-full rounded-lg border border-app-border bg-app-elevated px-3 text-sm text-app-primary outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30"
                                         />
                                     </div>
                                 </div>
@@ -1144,7 +1146,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                         {mode === 'guided_first' && currentStep === 4 && (
                             <div className="space-y-6">
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700">
+                                    <label className="block text-sm font-medium text-app-primary">
                                         Weekly operating hours
                                     </label>
                                     <input
@@ -1152,40 +1154,40 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                         value={data.hours}
                                         onChange={(e) => setData('hours', e.target.value)}
                                         placeholder="e.g. Monday - Sunday: 7:00 AM - 9:30 PM"
-                                        className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                        className="mt-2 min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3 text-sm text-app-primary outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30"
                                     />
                                 </div>
 
                                 <div className="grid gap-4 sm:grid-cols-2">
-                                    <label className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 bg-white cursor-pointer hover:bg-slate-50">
+                                    <label className="flex items-center gap-3 p-3.5 rounded-xl border border-app-border bg-app-elevated cursor-pointer hover:bg-app-elevated">
                                         <input
                                             type="checkbox"
                                             checked={data.delivery_available}
                                             onChange={(e) => setData('delivery_available', e.target.checked)}
-                                            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                            className="h-4 w-4 rounded border-app-border text-app-accent focus:ring-app-accent/30"
                                         />
                                         <div>
-                                            <span className="text-xs font-semibold text-slate-800 block">Home delivery available</span>
-                                            <span className="text-[11px] text-slate-500">Customers can order for delivery</span>
+                                            <span className="text-xs font-semibold text-app-primary block">Home delivery available</span>
+                                            <span className="text-[11px] text-app-secondary">Customers can order for delivery</span>
                                         </div>
                                     </label>
 
-                                    <label className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 bg-white cursor-pointer hover:bg-slate-50">
+                                    <label className="flex items-center gap-3 p-3.5 rounded-xl border border-app-border bg-app-elevated cursor-pointer hover:bg-app-elevated">
                                         <input
                                             type="checkbox"
                                             checked={data.booking_available}
                                             onChange={(e) => setData('booking_available', e.target.checked)}
-                                            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                            className="h-4 w-4 rounded border-app-border text-app-accent focus:ring-app-accent/30"
                                         />
                                         <div>
-                                            <span className="text-xs font-semibold text-slate-800 block">Bookings / Appointments</span>
-                                            <span className="text-[11px] text-slate-500">Reservations or advance orders</span>
+                                            <span className="text-xs font-semibold text-app-primary block">Bookings / Appointments</span>
+                                            <span className="text-[11px] text-app-secondary">Reservations or advance orders</span>
                                         </div>
                                     </label>
                                 </div>
 
                                 <div>
-                                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                                    <label className="block text-xs font-semibold uppercase tracking-wider text-app-secondary mb-2">
                                         Accepted payment methods
                                     </label>
                                     <div className="flex flex-wrap gap-2">
@@ -1196,8 +1198,8 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                                 onClick={() => togglePayment(m)}
                                                 className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
                                                     data.payment_methods.includes(m)
-                                                        ? 'bg-indigo-50 border-indigo-300 text-indigo-700'
-                                                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                                                        ? 'bg-app-accent-light border-app-accent/40 text-app-accent font-semibold'
+                                                        : 'bg-app-surface border-app-border text-app-secondary hover:bg-app-elevated'
                                                 }`}
                                             >
                                                 {data.payment_methods.includes(m) ? '✓ ' : '+ '} {m}
@@ -1207,7 +1209,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                 </div>
 
                                 <div>
-                                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                                    <label className="block text-xs font-semibold uppercase tracking-wider text-app-secondary mb-2">
                                         Facilities & amenities
                                     </label>
                                     <div className="flex flex-wrap gap-2">
@@ -1219,7 +1221,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                                 className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
                                                     data.facilities.includes(f)
                                                         ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
-                                                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                                                        : 'bg-app-surface border-app-border text-app-secondary hover:bg-app-elevated'
                                                 }`}
                                             >
                                                 {data.facilities.includes(f) ? '✓ ' : '+ '} {f}
@@ -1236,7 +1238,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                         {mode === 'guided_first' && currentStep === 5 && (
                             <div className="space-y-6">
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-2">
+                                    <label className="block text-sm font-medium text-app-primary mb-2">
                                         Preferred website theme style
                                     </label>
                                     <div className="grid gap-3 sm:grid-cols-3">
@@ -1254,14 +1256,14 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                                 onClick={() => setData('preferred_theme', thm.id)}
                                                 className={`p-3.5 rounded-xl border text-left transition ${
                                                     data.preferred_theme === thm.id
-                                                        ? 'border-indigo-600 bg-indigo-50/50 ring-2 ring-indigo-200'
-                                                        : 'border-slate-200 bg-white hover:bg-slate-50'
+                                                        ? 'border-indigo-600 bg-app-accent-light ring-2 ring-app-accent/30'
+                                                        : 'border-app-border bg-app-surface hover:bg-app-elevated'
                                                 }`}
                                             >
-                                                <span className="text-xs font-bold text-slate-800 block">
+                                                <span className="text-xs font-bold text-app-primary block">
                                                     {thm.name}
                                                 </span>
-                                                <span className="text-[11px] text-slate-500 mt-1 block">
+                                                <span className="text-[11px] text-app-secondary mt-1 block">
                                                     {thm.desc}
                                                 </span>
                                             </button>
@@ -1270,7 +1272,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700">
+                                    <label className="block text-sm font-medium text-app-primary">
                                         Preferred brand color tone
                                     </label>
                                     <input
@@ -1278,12 +1280,12 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                         value={data.preferred_colors}
                                         onChange={(e) => setData('preferred_colors', e.target.value)}
                                         placeholder="e.g. Warm amber, gold, and deep brown"
-                                        className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                        className="mt-2 min-h-11 w-full rounded-lg border border-app-border bg-app-elevated px-3 text-sm text-app-primary outline-none focus-visible:ring-2 focus-visible:ring-app-accent/30"
                                     />
                                 </div>
 
                                 <div className="pt-2">
-                                    <label className="block text-sm font-medium text-slate-700 mb-2">
+                                    <label className="block text-sm font-medium text-app-primary mb-2">
                                         Upload business photos or logo (Optional)
                                     </label>
                                     <input
@@ -1291,7 +1293,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                         multiple
                                         accept=".jpg,.jpeg,.png,.webp"
                                         onChange={handleFileInput}
-                                        className="block w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+                                        className="block w-full text-xs text-app-secondary file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-app-accent-light file:text-app-accent font-semibold hover:file:bg-app-accent-light"
                                     />
                                 </div>
                             </div>
@@ -1302,7 +1304,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                         {/* ============================================================== */}
                         {mode === 'guided_first' && currentStep === 6 && (
                             <div className="space-y-4">
-                                <p className="text-sm text-slate-600">
+                                <p className="text-sm text-app-secondary">
                                     Select the primary goals for your website so the generated layout and call-to-actions are aligned with your business needs:
                                 </p>
 
@@ -1318,21 +1320,21 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                             key={obj.title}
                                             className={`flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition ${
                                                 data.objectives.includes(obj.title)
-                                                    ? 'bg-indigo-50/60 border-indigo-300 ring-1 ring-indigo-200'
-                                                    : 'bg-white border-slate-200 hover:bg-slate-50'
+                                                    ? 'bg-app-accent-light border-app-accent/40 ring-1 ring-app-accent/30'
+                                                    : 'bg-app-surface border-app-border hover:bg-app-elevated'
                                             }`}
                                         >
                                             <input
                                                 type="checkbox"
                                                 checked={data.objectives.includes(obj.title)}
                                                 onChange={() => toggleObjective(obj.title)}
-                                                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                                className="mt-0.5 h-4 w-4 rounded border-app-border text-app-accent focus:ring-app-accent/30"
                                             />
                                             <div>
-                                                <span className="text-sm font-semibold text-slate-800 block">
+                                                <span className="text-sm font-semibold text-app-primary block">
                                                     {obj.title}
                                                 </span>
-                                                <span className="text-xs text-slate-500 mt-0.5 block">
+                                                <span className="text-xs text-app-secondary mt-0.5 block">
                                                     {obj.desc}
                                                 </span>
                                             </div>
@@ -1347,37 +1349,37 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                         {/* ============================================================== */}
                         {currentStep === steps.length - 1 && (
                             <div className="space-y-6">
-                                <div className="rounded-xl bg-slate-50 border border-slate-200 p-5 space-y-4">
-                                    <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                                <div className="rounded-xl bg-app-elevated border border-app-border p-5 space-y-4">
+                                    <div className="flex items-center justify-between border-b border-app-border pb-3">
                                         <div>
-                                            <h3 className="text-base font-bold text-slate-900">{data.name}</h3>
-                                            <p className="text-xs text-slate-500">{[data.category, data.city].filter(Boolean).join(' · ')}</p>
+                                            <h3 className="text-base font-bold text-app-primary">{data.name}</h3>
+                                            <p className="text-xs text-app-secondary">{[data.category, data.city].filter(Boolean).join(' · ')}</p>
                                         </div>
-                                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700">
+                                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-app-accent-light text-app-accent font-semibold">
                                             {mode === 'hybrid' ? 'Hybrid Profile' : (mode === 'upload_first' ? 'Upload-first' : 'Guided Profile')}
                                         </span>
                                     </div>
 
                                     <div className="grid gap-3 text-xs sm:grid-cols-2">
                                         <div>
-                                            <span className="text-slate-400 block font-medium">Location</span>
-                                            <span className="font-semibold text-slate-700">{data.address ? `${data.address}, ${data.city}` : data.city}</span>
+                                            <span className="text-app-muted block font-medium">Location</span>
+                                            <span className="font-semibold text-app-primary">{data.address ? `${data.address}, ${data.city}` : data.city}</span>
                                         </div>
                                         <div>
-                                            <span className="text-slate-400 block font-medium">Contact Phone</span>
-                                            <span className="font-semibold text-slate-700">{data.phone || 'Not provided'}</span>
+                                            <span className="text-app-muted block font-medium">Contact Phone</span>
+                                            <span className="font-semibold text-app-primary">{data.phone || 'Not provided'}</span>
                                         </div>
                                         <div>
-                                            <span className="text-slate-400 block font-medium">Products / Offerings</span>
-                                            <span className="font-semibold text-slate-700">
+                                            <span className="text-app-muted block font-medium">Products / Offerings</span>
+                                            <span className="font-semibold text-app-primary">
                                                 {data.products_services.filter((p) => p.name.trim()).length > 0
                                                     ? `${data.products_services.filter((p) => p.name.trim()).length} items entered`
                                                     : 'Deriving from uploaded evidence'}
                                             </span>
                                         </div>
                                         <div>
-                                            <span className="text-slate-400 block font-medium">Attached Files</span>
-                                            <span className="font-semibold text-slate-700">{data.files.length} document(s)</span>
+                                            <span className="text-app-muted block font-medium">Attached Files</span>
+                                            <span className="font-semibold text-app-primary">{data.files.length} document(s)</span>
                                         </div>
                                     </div>
                                 </div>
@@ -1391,12 +1393,12 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                         )}
 
                         {/* Navigation Actions */}
-                        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-6">
+                        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-app-border-subtle pt-6">
                             <div className="flex items-center gap-3">
                                 <button
                                     type="button"
                                     onClick={() => (currentStep > 0 ? setStep(currentStep - 1) : window.history.back())}
-                                    className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                    className="inline-flex min-h-11 items-center justify-center rounded-lg border border-app-border bg-app-elevated px-4 text-sm font-medium text-app-primary hover:bg-app-elevated"
                                 >
                                     Back
                                 </button>
@@ -1405,14 +1407,14 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                     type="button"
                                     disabled={savingDraft || processing}
                                     onClick={handleSaveDraft}
-                                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 shadow-xs hover:bg-slate-50 disabled:opacity-50"
+                                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-app-border bg-app-elevated px-4 text-sm font-medium text-app-primary shadow-xs hover:bg-app-elevated disabled:opacity-50"
                                     title="Save your progress as a draft and resume anytime"
                                 >
                                     {savingDraft ? (
                                         <span>Saving draft…</span>
                                     ) : (
                                         <>
-                                            <Icon name="file" className="h-4 w-4 text-slate-500" />
+                                            <Icon name="file" className="h-4 w-4 text-app-secondary" />
                                             <span>Save Draft</span>
                                         </>
                                     )}
@@ -1441,7 +1443,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                             e.preventDefault();
                                             setStep((prev) => Math.min(prev + 1, steps.length - 1));
                                         }}
-                                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-6 text-sm font-medium text-white shadow-xs hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-app-accent px-6 text-sm font-medium text-white shadow-xs hover:bg-app-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                         Continue
                                         <Icon name="arrow" className="h-4 w-4" />
@@ -1450,7 +1452,7 @@ export default function Create({ project, existingFiles = [], isEditing = false 
                                     <button
                                         type="submit"
                                         disabled={processing}
-                                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-6 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
+                                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-app-accent px-6 text-sm font-semibold text-white shadow-sm hover:bg-app-accent-hover disabled:opacity-50"
                                     >
                                         {processing ? 'Consolidating & Verifying…' : 'Review & Verify Facts'}
                                         <Icon name="arrow" className="h-4 w-4" />

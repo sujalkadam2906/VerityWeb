@@ -235,9 +235,12 @@ class DocumentProcessingService
                 'width' => $img['width'],
                 'height' => $img['height'],
                 'category' => $classification['category'] ?? $img['category'],
+                'sub_category' => $classification['sub_category'] ?? null,
                 'confidence' => $classification['confidence'] ?? 0.85,
+                'quality_score' => $classification['quality_score'] ?? 0.80,
                 'label' => $classification['label'] ?? "Page {$img['page']} Image {$imgNum}",
                 'tags' => $classification['tags'] ?? [],
+                'is_pdf_embedded' => true,
                 'base64_data' => base64_encode($img['data']),
             ];
 
@@ -318,7 +321,7 @@ class DocumentProcessingService
                 if ($start !== false && $end !== false && $end > $start) {
                     $rawJpeg = substr($stream, $start, ($end - $start) + 2);
                     $info = @getimagesizefromstring($rawJpeg);
-                    if ($info && $info[0] >= 40 && $info[1] >= 40) {
+                    if ($info && $info[0] >= 50 && $info[1] >= 50) {
                         $width = $info[0];
                         $height = $info[1];
 
@@ -384,7 +387,7 @@ class DocumentProcessingService
             $files = @glob($tempDir . '/img-*') ?: [];
             foreach ($files as $file) {
                 $info = @getimagesize($file);
-                if ($info && $info[0] >= 40 && $info[1] >= 40) {
+                if ($info && $info[0] >= 50 && $info[1] >= 50) {
                     $data = @file_get_contents($file);
                     if ($data) {
                         $width = $info[0];

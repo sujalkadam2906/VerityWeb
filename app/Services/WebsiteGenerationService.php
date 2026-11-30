@@ -388,9 +388,23 @@ class WebsiteGenerationService
         // Use ImageClassificationService to categorize assets accurately
         $organizedAssets = $this->classifier->organizeProjectAssets($project);
 
+        $usedAssetIds = [];
+
         $logoUrl = $organizedAssets['logo']['url'] ?? null;
+        if (!empty($organizedAssets['logo']['id'])) {
+            $usedAssetIds[$organizedAssets['logo']['id']] = true;
+        }
+
         $founderUrl = $organizedAssets['founder']['url'] ?? null;
-        $heroImage = $organizedAssets['hero_candidate']['url'] ?? null;
+        if (!empty($organizedAssets['founder']['id'])) {
+            $usedAssetIds[$organizedAssets['founder']['id']] = true;
+        }
+
+        $heroImage = null;
+        if (!empty($organizedAssets['hero_candidate'])) {
+            $heroImage = $organizedAssets['hero_candidate']['url'];
+            $usedAssetIds[$organizedAssets['hero_candidate']['id']] = true;
+        }
 
         // Structured Brand Identity
         $brandIdentity = [
@@ -439,10 +453,13 @@ class WebsiteGenerationService
         ];
 
         // Build Product Showcase & Offerings strictly from confirmed text.
+        $usedProductIds = [];
         $productShowcase = ($categoryKey === 'dining' || $categoryKey === 'retail')
-            ? $this->buildProductShowcase($name, $corpus, $organizedAssets['food_and_products'])
+            ? $this->buildProductShowcase($name, $corpus, $organizedAssets['food_and_products'], $usedProductIds)
             : null;
-        $offerings = $this->buildCategoryOfferings($categoryKey, $category, $city, $organizedAssets['food_and_products'], $facts);
+
+        $usedOfferingIds = [];
+        $offerings = $this->buildCategoryOfferings($categoryKey, $category, $city, $organizedAssets, $facts, $usedOfferingIds);
         $amenities = $this->buildCategoryAmenities($categoryKey, $city, $category, $facts);
         $policies = $this->buildCategoryPolicies($categoryKey, $facts);
 
@@ -452,45 +469,56 @@ class WebsiteGenerationService
         // Curate Gallery items (ensuring logos and duplicates are excluded)
         $gallery = [];
         $seenUrls = [];
-        foreach ($organizedAssets['gallery'] as $img) {
-            if (!empty($img['url']) && !isset($seenUrls[$img['url']])) {
-                $seenUrls[$img['url']] = true;
-                $gallery[] = [
-                    'id' => $img['id'],
-                    'url' => $img['url'],
-                    'title' => $img['title'] ?: "{$name} Specialty",
-                    'category' => $img['category'],
-                    'caption' => "Genuine photograph from {$name}.",
-                ];
-            }
-        }
 
-        // Add additional food and promo items to gallery if gallery is small
-        if (count($gallery) < 6) {
-            foreach ($organizedAssets['food_and_products'] as $fp) {
-                if (!isset($seenUrls[$fp['url']])) {
-                    $seenUrls[$fp['url']] = true;
-                    $gallery[] = [
-                        'id' => $fp['id'],
-                        'url' => $fp['url'],
-                        'title' => $fp['title'] ?: "Product Feature",
-                        'category' => 'food',
-                        'caption' => "Product showcase from {$name}.",
-                    ];
-                }
+        $allVisualCandidates = array_merge(
+            $organizedAssets['gallery'],
+            $organizedAssets['branches'],
+            $organizedAssets['food_and_products'],
+            $organizedAssets['rooms'] ?? [],
+            $organizedAssets['facilities'] ?? [],
+            $organizedAssets['press_and_promo']
+        );
+
+        foreach ($allVisualCandidates as $img) {
+            if (empty($img['url']) || isset($seenUrls[$img['url']])) {
+                continue;
             }
-            foreach ($organizedAssets['press_and_promo'] as $pp) {
-                if (!isset($seenUrls[$pp['url']])) {
-                    $seenUrls[$pp['url']] = true;
-                    $gallery[] = [
-                        'id' => $pp['id'],
-                        'url' => $pp['url'],
-                        'title' => $pp['title'] ?: "News Feature",
-                        'category' => 'promo_graphic',
-                        'caption' => "Press and media feature.",
-                    ];
-                }
+
+            // Exclude logos and founders from general photo gallery
+            if (($img['category'] ?? '') === 'logo' || ($img['category'] ?? '') === 'founder') {
+                continue;
             }
+
+            // Exclude tiny PDF embedded icons/fragments
+            if (!empty($img['is_pdf_embedded']) && (($img['width'] ?? 0) < 150 || ($img['height'] ?? 0) < 150)) {
+                continue;
+            }
+
+            $seenUrls[$img['url']] = true;
+
+            $title = $img['title'] ?: ucwords(str_replace(['_', '-'], ' ', pathinfo($img['file_name'], PATHINFO_FILENAME)));
+            // Prevent repetitive generic "Specialty Cake Showcase" titles
+            if (stripos($title, 'Specialty Cake Showcase') !== false && ($img['sub_category'] ?? '') !== 'cake_pastry') {
+                $title = ucwords(str_replace(['_', '-'], ' ', pathinfo($img['file_name'], PATHINFO_FILENAME)));
+            }
+
+            $caption = match ($img['category'] ?? '') {
+                'food', 'product' => "Genuine product showcase from {$name}.",
+                'exterior', 'branch' => "Storefront and location view of {$name}.",
+                'interior' => "Interior craftsmanship and bakery workshop at {$name}.",
+                'room' => "Guest accommodation photograph at {$name}.",
+                'facility' => "Property facility and amenity view at {$name}.",
+                'promo_graphic' => "Press coverage and media feature.",
+                default => "Genuine photograph from {$name}.",
+            };
+
+            $gallery[] = [
+                'id' => $img['id'],
+                'url' => $img['url'],
+                'title' => $title,
+                'category' => $img['category'],
+                'caption' => $caption,
+            ];
         }
 
         // FAQs — only questions that confirmed facts can actually answer.
@@ -580,30 +608,149 @@ class WebsiteGenerationService
     }
 
     /**
-     * Build a product showcase strictly from the project's own confirmed
-     * product text. Returns null when no confirmed product information exists.
+     * Semantically select the single best matching image for a section or product category.
+     * Guarantees:
+     * - Strict exclusion of negative keywords (e.g. cake is NEVER assigned to bread; bread NEVER to cake).
+     * - Disallows duplicate reuse across sections by updating $usedAssetIds by reference.
+     * - Prefers matching sub_category, tags, and quality score.
+     * - Returns null if no suitable candidate passes negative/positive criteria (zero blind fallback).
+     *
+     * @param array<int, array> $candidateAssets
+     * @param array<int, string> $positiveKeywords
+     * @param array<int, string> $negativeKeywords
+     * @param array<int, bool> $usedAssetIds (passed by reference)
+     * @param string|null $preferredSubCategory
+     * @return array|null The selected asset record or null
      */
-    protected function buildProductShowcase(string $name, string $corpus, array $foodAssets): ?array
-    {
-        // Map food assets by category keywords if possible
-        $cakeImg = null;
-        $breadImg = null;
-        $cookieImg = null;
-        $muffinImg = null;
-        $khariImg = null;
+    public function selectBestImage(
+        array $candidateAssets,
+        array $positiveKeywords,
+        array $negativeKeywords,
+        array &$usedAssetIds,
+        ?string $preferredSubCategory = null
+    ): ?array {
+        $bestMatch = null;
+        $highestScore = 0;
 
-        foreach ($foodAssets as $fa) {
-            $fn = strtolower($fa['file_name'] . ' ' . $fa['title']);
-            if (!$cakeImg && str_contains($fn, 'cake') && !str_contains($fn, 'dry')) $cakeImg = $fa['url'];
-            if (!$breadImg && (str_contains($fn, 'bread') || str_contains($fn, 'vffdvfvf'))) $breadImg = $fa['url'];
-            if (!$cookieImg && (str_contains($fn, 'cookie') || str_contains($fn, 'fdvfdvdf') || str_contains($fn, 'biscuit'))) $cookieImg = $fa['url'];
-            if (!$muffinImg && (str_contains($fn, 'muffin') || str_contains($fn, 'vdfvfv'))) $muffinImg = $fa['url'];
-            if (!$khariImg && (str_contains($fn, 'khari') || str_contains($fn, 'vfdvfdv') || str_contains($fn, 'toast'))) $khariImg = $fa['url'];
+        foreach ($candidateAssets as $asset) {
+            $id = $asset['id'] ?? null;
+            if ($id && isset($usedAssetIds[$id])) {
+                continue; // Do not reuse an already assigned asset
+            }
+
+            // Exclude logos and founders
+            $category = $asset['category'] ?? '';
+            if ($category === 'logo' || $category === 'founder') {
+                continue;
+            }
+
+            $subCat = strtolower($asset['sub_category'] ?? '');
+            $title = strtolower($asset['title'] ?? '');
+            $fileName = strtolower($asset['file_name'] ?? '');
+            $tags = array_map('strtolower', $asset['tags'] ?? []);
+            $haystack = " {$subCat} {$title} {$fileName} " . implode(' ', $tags) . " ";
+
+            // Negative keyword check: any negative match disqualifies this candidate immediately
+            foreach ($negativeKeywords as $neg) {
+                $neg = strtolower(trim($neg));
+                if ($neg !== '' && (
+                    str_contains($haystack, " {$neg} ")
+                    || str_contains($haystack, $neg)
+                    || $subCat === $neg
+                )) {
+                    continue 2;
+                }
+            }
+
+            // Scoring
+            $score = 0;
+
+            // Preferred sub_category match gives highest priority
+            if ($preferredSubCategory && $subCat === strtolower($preferredSubCategory)) {
+                $score += 100;
+            }
+
+            // Positive keyword matches
+            foreach ($positiveKeywords as $pos) {
+                $pos = strtolower(trim($pos));
+                if ($pos !== '') {
+                    if (str_contains($haystack, " {$pos} ") || str_contains($haystack, $pos)) {
+                        $score += 20;
+                    }
+                    if (in_array($pos, $tags, true)) {
+                        $score += 15;
+                    }
+                }
+            }
+
+            // Quality score contribution
+            $quality = (float) ($asset['quality_score'] ?? 0.80);
+            $score += (int) round($quality * 10);
+
+            // Must have a positive match score above threshold (at least one positive keyword or exact subcategory)
+            if ($score >= 20 && $score > $highestScore) {
+                $highestScore = $score;
+                $bestMatch = $asset;
+            }
         }
 
-        // Fill remaining with any food asset
-        $availableUrls = array_column($foodAssets, 'url');
-        $fallback = !empty($availableUrls) ? $availableUrls[0] : null;
+        if ($bestMatch) {
+            if (!empty($bestMatch['id'])) {
+                $usedAssetIds[$bestMatch['id']] = true;
+            }
+            return $bestMatch;
+        }
+
+        return null;
+    }
+
+    /**
+     * Build a product showcase strictly from the project's own confirmed
+     * product text. Uses semantic image selection with negative filters to ensure
+     * bread never gets cakes, cakes never get bread, and photos are not duplicated.
+     */
+    protected function buildProductShowcase(string $name, string $corpus, array $foodAssets, array &$usedAssetIds): ?array
+    {
+        // 1. Semantic image matching with strict negative exclusions
+        $breadImg = $this->selectBestImage(
+            $foodAssets,
+            ['bread', 'pav', 'loaf', 'buns', 'wheat bread', 'sliced bread', 'baking', 'white bread', 'atta'],
+            ['cake', 'pastry', 'cookie', 'biscuit', 'khari', 'toast', 'rusk', 'sweet', 'muffin', 'dessert'],
+            $usedAssetIds,
+            'bread'
+        );
+
+        $khariImg = $this->selectBestImage(
+            $foodAssets,
+            ['khari', 'toast', 'rusk', 'puff', 'maske', 'flaky', 'bhatti', 'butter puff', 'tea time'],
+            ['cake', 'pastry', 'cookie', 'biscuit', 'bread', 'pav', 'muffin'],
+            $usedAssetIds,
+            'khari_toast'
+        );
+
+        $cookieImg = $this->selectBestImage(
+            $foodAssets,
+            ['cookie', 'biscuit', 'nankhatai', 'butter cookie', 'crunch', 'cashew', 'coconut biscuit'],
+            ['bread', 'pav', 'cake', 'muffin', 'khari', 'toast', 'rusk'],
+            $usedAssetIds,
+            'cookie_biscuit'
+        );
+
+        $cakeImg = $this->selectBestImage(
+            $foodAssets,
+            ['cake', 'pastry', 'truffle', 'gateau', 'birthday', 'chocolate cake', 'custom order', 'fresh cream'],
+            ['bread', 'pav', 'khari', 'toast', 'rusk', 'biscuit', 'cookie', 'dry cake'],
+            $usedAssetIds,
+            'cake_pastry'
+        );
+
+        $muffinImg = $this->selectBestImage(
+            $foodAssets,
+            ['muffin', 'cupcake', 'drycake', 'tea cake', 'bar cake', 'dry fruit cake'],
+            ['bread', 'pav', 'khari', 'rusk', 'toast'],
+            $usedAssetIds,
+            'muffin_cupcake'
+        );
 
         return [
             'heading' => 'Handcrafted Daily Specialties',
@@ -612,7 +759,7 @@ class WebsiteGenerationService
                 [
                     'category_name' => 'Breads & Pav',
                     'description' => 'Soft, warm table breads and traditional Kolhapuri pav baked fresh in wood-fired ovens.',
-                    'image_url' => $breadImg ?: $fallback,
+                    'image_url' => $breadImg['url'] ?? null,
                     'badge' => 'Daily Fresh at 6 AM',
                     'items' => [
                         ['name' => 'Classic Milk Bread', 'desc' => 'Soft, golden-crusted sandwich loaf', 'egg_status' => '100% Pure Veg (Eggless)'],
@@ -623,7 +770,7 @@ class WebsiteGenerationService
                 [
                     'category_name' => 'Crispy Khari & Toast',
                     'description' => 'Flaky, layered puff pastries and double-baked crunchy rusks, ideal for your morning tea.',
-                    'image_url' => $khariImg ?: $fallback,
+                    'image_url' => $khariImg['url'] ?? null,
                     'badge' => 'Heritage Specialty',
                     'items' => [
                         ['name' => 'Special Maske Khari', 'desc' => 'Melt-in-the-mouth multi-layered salted butter puff', 'egg_status' => '100% Pure Veg (Eggless)'],
@@ -634,7 +781,7 @@ class WebsiteGenerationService
                 [
                     'category_name' => 'Cookies & Biscuits',
                     'description' => 'Traditional bhatti cookies and buttery biscuits baked to golden perfection.',
-                    'image_url' => $cookieImg ?: $fallback,
+                    'image_url' => $cookieImg['url'] ?? null,
                     'badge' => 'Customer Favorite',
                     'items' => [
                         ['name' => 'Nankhatai Traditional Cookie', 'desc' => 'Classic Indian shortbread cookie made with pure ghee and cardamom', 'egg_status' => '100% Pure Veg (Eggless)'],
@@ -645,7 +792,7 @@ class WebsiteGenerationService
                 [
                     'category_name' => 'Celebration & Custom Cakes',
                     'description' => 'Fresh cream custom designer cakes, birthday pastries, and celebration desserts.',
-                    'image_url' => $cakeImg ?: $fallback,
+                    'image_url' => $cakeImg['url'] ?? null,
                     'badge' => 'Custom Orders Welcome',
                     'items' => [
                         ['name' => 'Black Forest Gateau', 'desc' => 'Layers of rich chocolate sponge, fresh whipped cream, and tart cherries', 'egg_status' => 'Available in 100% Pure Veg'],
@@ -656,7 +803,7 @@ class WebsiteGenerationService
                 [
                     'category_name' => 'Muffins & Tea Cakes',
                     'description' => 'Moist, fluffy cupcakes, tea-time bar cakes, and fruit muffins.',
-                    'image_url' => $muffinImg ?: $fallback,
+                    'image_url' => $muffinImg['url'] ?? null,
                     'badge' => 'Snack Favorite',
                     'items' => [
                         ['name' => 'Vanilla Choco-Chip Muffins', 'desc' => 'Fluffy golden muffins studded with premium dark chocolate chips', 'egg_status' => '100% Pure Veg'],
@@ -670,8 +817,11 @@ class WebsiteGenerationService
     /**
      * Build grounded offerings strictly derived from confirmed facts and verified visual assets.
      */
-    protected function buildCategoryOfferings(string $categoryKey, string $category, string $city, array $foodAssets, array $facts = []): array
+    protected function buildCategoryOfferings(string $categoryKey, string $category, string $city, array $organizedAssets, array $facts, array &$usedAssetIds): array
     {
+        $foodAssets = $organizedAssets['food_and_products'] ?? [];
+        $roomAssets = $organizedAssets['rooms'] ?? [];
+
         // 1. If explicit structured offerings were provided in guided/hybrid onboarding, use them directly
         if (!empty($facts['products_services'])) {
             $decoded = is_string($facts['products_services']) ? json_decode($facts['products_services'], true) : $facts['products_services'];
@@ -686,12 +836,21 @@ class WebsiteGenerationService
                         !empty($item['price']) ? $item['price'] : null,
                         !empty($item['is_specialty']) ? 'Signature' : null,
                     ]);
+
+                    // Try to semantically match an image for this offering
+                    $matchedAsset = $this->selectBestImage(
+                        $foodAssets,
+                        array_filter([$item['name'], $item['category'] ?? null]),
+                        [],
+                        $usedAssetIds
+                    );
+
                     $customOfferings[] = [
                         'title' => $item['name'],
                         'desc' => !empty($item['desc']) ? $item['desc'] . $priceStr : "High-quality {$item['name']} provided with verified care.",
                         'badge' => $badge,
                         'features' => !empty($features) ? array_values($features) : ['Authentic Quality', 'Verified'],
-                        'image' => $foodAssets[$idx % max(1, count($foodAssets))]['url'] ?? null,
+                        'image' => $matchedAsset['url'] ?? null,
                     ];
                 }
                 if (!empty($customOfferings)) {
@@ -700,31 +859,65 @@ class WebsiteGenerationService
             }
         }
 
-        $offerings = [
+        // 2. Lodging category offerings
+        if ($categoryKey === 'lodging') {
+            $doubleRoom = $this->selectBestImage($roomAssets, ['double', 'deluxe', 'standard'], ['triple', 'suite'], $usedAssetIds, 'room_double');
+            $tripleRoom = $this->selectBestImage($roomAssets, ['triple', 'family'], ['suite'], $usedAssetIds, 'room_triple');
+            $suiteRoom = $this->selectBestImage($roomAssets, ['suite', 'executive', 'presidential'], ['standard'], $usedAssetIds, 'room_suite');
+
+            return [
+                [
+                    'title' => 'Deluxe Double Bedroom',
+                    'desc' => "Spacious air-conditioned room featuring comfortable double bedding, modern en-suite bathroom, and premium amenities.",
+                    'badge' => 'Most Popular',
+                    'features' => ['King or Queen Bed', 'En-suite Bathroom', 'High-Speed Wi-Fi', 'Air Conditioned'],
+                    'image' => $doubleRoom['url'] ?? null,
+                ],
+                [
+                    'title' => 'Executive Family Triple Room',
+                    'desc' => "Generous accommodations designed for families and small groups, featuring one king and one single bed with city views.",
+                    'badge' => 'Family Choice',
+                    'features' => ['King + Single Bed', 'Spacious Seating Area', 'Complimentary Breakfast', 'Work Desk'],
+                    'image' => $tripleRoom['url'] ?? null,
+                ],
+                [
+                    'title' => 'Luxury Presidential Suite',
+                    'desc' => "Expansive master suite complete with private living lounge, panoramic balconies, and personalized hospitality service.",
+                    'badge' => 'Premium Luxury',
+                    'features' => ['Master Suite', 'Private Lounge', 'Luxury Bath', 'Priority Service'],
+                    'image' => $suiteRoom['url'] ?? null,
+                ],
+            ];
+        }
+
+        // 3. Dining / Bakery offerings with semantic non-duplicating matching
+        $breadMatch = $this->selectBestImage($foodAssets, ['bread', 'pav', 'loaf', 'buns'], ['cake', 'cookie', 'khari'], $usedAssetIds, 'bread');
+        $khariMatch = $this->selectBestImage($foodAssets, ['khari', 'toast', 'rusk', 'cookie'], ['cake', 'bread'], $usedAssetIds, 'khari_toast');
+        $cakeMatch = $this->selectBestImage($foodAssets, ['cake', 'pastry', 'truffle', 'gateau'], ['bread', 'khari', 'rusk'], $usedAssetIds, 'cake_pastry');
+
+        return [
             [
                 'title' => 'Daily Fresh Breads & Pav',
                 'desc' => "Baked fresh at 6:00 AM every morning in {$city}, including soft sandwich loaves, brown wheat breads, and traditional Kolhapuri pav.",
                 'badge' => 'Fresh Every Morning',
                 'features' => ['100% Pure Vegetarian', 'Baked Daily at 6 AM', 'Zero Artificial Preservatives'],
-                'image' => $foodAssets[1]['url'] ?? ($foodAssets[0]['url'] ?? null),
+                'image' => $breadMatch['url'] ?? null,
             ],
             [
                 'title' => 'Heritage Khari, Toast & Cookies',
                 'desc' => "Melt-in-mouth maske khari, aromatic cardamom milk rusks, and handmade nankhatai cookies made with traditional family recipes.",
                 'badge' => 'Heritage Specialty',
                 'features' => ['Crispy & Multi-layered', 'Eggless Options', 'Pure Butter & Ghee'],
-                'image' => $foodAssets[2]['url'] ?? ($foodAssets[0]['url'] ?? null),
+                'image' => $khariMatch['url'] ?? null,
             ],
             [
                 'title' => 'Celebration & Birthday Cakes',
                 'desc' => "Artisanal fresh-cream birthday cakes, chocolate truffles, and customized celebration designs prepared for your special occasions.",
                 'badge' => 'Custom Orders Welcome',
                 'features' => ['Same-Day Availability', 'Custom Themes & Photo Cakes', '100% Eggless Variants'],
-                'image' => $foodAssets[0]['url'] ?? null,
+                'image' => $cakeMatch['url'] ?? null,
             ],
         ];
-
-        return $offerings;
     }
 
     /**

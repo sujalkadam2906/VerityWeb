@@ -15,12 +15,42 @@ class ImageClassificationService
         'interior',
         'product',
         'food',
+        'room',
+        'facility',
         'menu_catalogue',
         'team',
         'branch',
         'gallery',
         'promo_graphic',
         'other_or_unknown',
+    ];
+
+    public const SUB_CATEGORIES = [
+        // Food & Bakery
+        'bread',
+        'khari_toast',
+        'cookie_biscuit',
+        'cake_pastry',
+        'muffin_cupcake',
+        'savory_puff',
+        'sweets',
+        'beverage',
+        // Hotel & Lodging
+        'room_double',
+        'room_triple',
+        'room_suite',
+        'restaurant_dining',
+        'swimming_pool',
+        'gym_fitness',
+        'facade_exterior',
+        'lobby_reception',
+        // Retail & General
+        'apparel',
+        'footwear',
+        'jewelry',
+        'electronics',
+        'packaging',
+        'display',
     ];
 
     protected GeminiService $geminiService;
@@ -40,7 +70,7 @@ class ImageClassificationService
      * @param int $width
      * @param int $height
      * @param array $manifestContext Optional metadata or manifest notes about the image
-     * @return array{category: string, confidence: float, label: string, tags: array<string>}
+     * @return array{category: string, sub_category: ?string, confidence: float, label: string, tags: array<string>, quality_score: float}
      */
     public function classify(
         ?string $filePath,
@@ -51,7 +81,7 @@ class ImageClassificationService
         int $height = 0,
         array $manifestContext = []
     ): array {
-        // Step 1: Manifest / Context matching (highest deterministic signal)
+        // Step 1: Manifest / Context matching (highest deterministic signal from owner notes)
         $manifestResult = $this->classifyFromManifestContext($fileName, $manifestContext);
         if ($manifestResult && $manifestResult['confidence'] >= 0.90) {
             return $manifestResult;
@@ -66,7 +96,7 @@ class ImageClassificationService
         // Step 3: Multimodal Vision via Gemini (if configured and data exists)
         if ($this->geminiService->isConfigured() && ($base64Data || ($filePath && file_exists($filePath)))) {
             $visionResult = $this->classifyWithVision($filePath, $base64Data, $mimeType, $fileName);
-            if ($visionResult && $visionResult['confidence'] >= 0.80) {
+            if ($visionResult && $visionResult['confidence'] >= 0.75) {
                 return $visionResult;
             }
         }
@@ -77,7 +107,7 @@ class ImageClassificationService
             return $geoResult;
         }
 
-        // Return token/manifest fallback if exists, otherwise other_or_unknown with lower confidence
+        // Return token/manifest fallback if exists
         if ($tokenResult) {
             return $tokenResult;
         }
@@ -86,12 +116,30 @@ class ImageClassificationService
             return $manifestResult;
         }
 
+        $cleanBase = ucwords(str_replace(['_', '-'], ' ', pathinfo($this->stripWatermarkTokens($fileName), PATHINFO_FILENAME)));
+
         return [
             'category' => 'other_or_unknown',
+            'sub_category' => null,
             'confidence' => 0.50,
-            'label' => ucwords(str_replace(['_', '-'], ' ', pathinfo($fileName, PATHINFO_FILENAME))),
+            'label' => $cleanBase ?: 'Business Photo',
             'tags' => ['unclassified'],
+            'quality_score' => 0.70,
         ];
+    }
+
+    /**
+     * Remove watermark software prefixes and hash suffixes so tokenization reads genuine names.
+     */
+    protected function stripWatermarkTokens(string $fileName): string
+    {
+        $base = pathinfo($fileName, PATHINFO_FILENAME);
+        // Remove common watermark prefixes (eZy-Watermark, etc.)
+        $base = preg_replace('/^ezy[-_]?watermark[-_]*/i', '', $base);
+        $base = preg_replace('/[-_]?watermark[-_]*/i', '', $base);
+        // Remove trailing numeric hashes e.g. -100, _01
+        $base = preg_replace('/[-_]\d+$/i', '', $base);
+        return trim($base);
     }
 
     /**
@@ -99,83 +147,207 @@ class ImageClassificationService
      */
     protected function classifyFromManifestContext(string $fileName, array $context): ?array
     {
-        if (empty($context)) {
-            return null;
-        }
-
         $notes = strtolower(implode(' ', array_filter([
             $context['description'] ?? '',
+            $context['caption'] ?? '',
+            $context['section'] ?? '',
+            $context['tags'] ?? '',
             $context['notes'] ?? '',
-            $context['title'] ?? '',
-            $context['intended_use'] ?? '',
-            $context['category'] ?? '',
-            $fileName,
         ])));
 
         if (empty($notes)) {
             return null;
         }
 
-        if (preg_match('/\b(logo|brand mark|identity icon|wordmark|favicon)\b/i', $notes)) {
+        // Brand logo
+        if (preg_match('/\b(logo|brandmark|brand\s+mark|symbol|badge|favicon|emblem)\b/i', $notes)) {
             return [
                 'category' => 'logo',
-                'confidence' => 0.98,
-                'label' => 'Official Logo',
-                'tags' => ['brand', 'logo', 'identity'],
+                'sub_category' => null,
+                'confidence' => 0.95,
+                'label' => 'Official Brand Logo',
+                'tags' => ['logo', 'brand'],
+                'quality_score' => 0.95,
             ];
         }
 
-        if (preg_match('/\b(founder|mahamad|shaikh.*founder|patriarch|founding father)\b/i', $notes)) {
+        // Founder / Heritage portrait
+        if (preg_match('/\b(founder|patriarch|ancestor|late\s+mr|original\s+owner|established\s+by)\b/i', $notes)) {
             return [
                 'category' => 'founder',
-                'confidence' => 0.98,
+                'sub_category' => null,
+                'confidence' => 0.95,
                 'label' => 'Founder Portrait',
-                'tags' => ['founder', 'heritage', 'leadership'],
+                'tags' => ['founder', 'heritage', 'portrait'],
+                'quality_score' => 0.90,
             ];
         }
 
-        if (preg_match('/\b(leadership|director|partner|wahab|dilawar|management|team|staff)\b/i', $notes)) {
+        // Team / Leadership
+        if (preg_match('/\b(team|staff|employees|bakers|chef|directors|management|partners)\b/i', $notes)) {
             return [
                 'category' => 'team',
-                'confidence' => 0.95,
-                'label' => 'Leadership & Team',
-                'tags' => ['team', 'leadership'],
+                'sub_category' => null,
+                'confidence' => 0.90,
+                'label' => 'Team & Leadership',
+                'tags' => ['team', 'staff'],
+                'quality_score' => 0.85,
             ];
         }
 
-        if (preg_match('/\b(branch|outlet|tarabai|rankala|mahaveer|storefront|shop front|facade)\b/i', $notes)) {
+        // Exterior / Building facade
+        if (preg_match('/\b(exterior|facade|building|street\s+view|entrance|outdoor)\b/i', $notes)) {
+            return [
+                'category' => 'exterior',
+                'sub_category' => 'facade_exterior',
+                'confidence' => 0.92,
+                'label' => 'Building Facade & Exterior',
+                'tags' => ['exterior', 'building', 'facade'],
+                'quality_score' => 0.90,
+            ];
+        }
+
+        // Interior / Ambiance / Workshop
+        if (preg_match('/\b(interior|dining\s+hall|counter|workshop|oven|bhatti|kitchen|indoor|baking\s+room)\b/i', $notes)) {
+            return [
+                'category' => 'interior',
+                'sub_category' => null,
+                'confidence' => 0.90,
+                'label' => 'Bakery Interior & Workshop',
+                'tags' => ['interior', 'baking', 'kitchen'],
+                'quality_score' => 0.88,
+            ];
+        }
+
+        // Branch / Retail outlet
+        if (preg_match('/\b(branch|outlet|storefront|retail\s+shop|location)\b/i', $notes)) {
             return [
                 'category' => 'branch',
+                'sub_category' => null,
                 'confidence' => 0.92,
-                'label' => 'Branch Location',
-                'tags' => ['branch', 'location', 'exterior'],
+                'label' => 'Branch Storefront',
+                'tags' => ['branch', 'location', 'storefront'],
+                'quality_score' => 0.88,
             ];
         }
 
-        if (preg_match('/\b(cake|cakes|bread|breads|muffin|muffins|cupcake|cupcakes|cookie|cookies|khari|toast|rusk|rusks|biscuit|biscuits|pastry|pastries|bake|bakery|food|eatery|confectionery)\b/i', $notes)) {
+        // Hotel Rooms
+        if (preg_match('/\b(suite|presidential|executive\s+suite)\b/i', $notes)) {
+            return [
+                'category' => 'room',
+                'sub_category' => 'room_suite',
+                'confidence' => 0.95,
+                'label' => 'Executive Suite',
+                'tags' => ['room', 'suite', 'accommodation'],
+                'quality_score' => 0.92,
+            ];
+        }
+        if (preg_match('/\b(triple|family\s+room)\b/i', $notes)) {
+            return [
+                'category' => 'room',
+                'sub_category' => 'room_triple',
+                'confidence' => 0.95,
+                'label' => 'Family Triple Bedroom',
+                'tags' => ['room', 'triple', 'family'],
+                'quality_score' => 0.90,
+            ];
+        }
+        if (preg_match('/\b(double|deluxe|standard\s+room|bed\s*room)\b/i', $notes)) {
+            return [
+                'category' => 'room',
+                'sub_category' => 'room_double',
+                'confidence' => 0.95,
+                'label' => 'Deluxe Double Bedroom',
+                'tags' => ['room', 'double', 'accommodation'],
+                'quality_score' => 0.90,
+            ];
+        }
+
+        // Bakery Subcategories in Manifest
+        if (preg_match('/\b(bread|breads|pav|loaf|loaves|bun|buns)\b/i', $notes)) {
             return [
                 'category' => 'food',
+                'sub_category' => 'bread',
                 'confidence' => 0.95,
-                'label' => 'Bakery Product',
-                'tags' => ['food', 'bakery', 'product'],
+                'label' => 'Fresh Breads & Pav',
+                'tags' => ['bread', 'pav', 'loaf', 'baked', 'food'],
+                'quality_score' => 0.90,
+            ];
+        }
+        if (preg_match('/\b(khari|toast|rusk|rusks|puff|maske)\b/i', $notes)) {
+            return [
+                'category' => 'food',
+                'sub_category' => 'khari_toast',
+                'confidence' => 0.95,
+                'label' => 'Crispy Khari & Toast',
+                'tags' => ['khari', 'toast', 'rusk', 'puff', 'food'],
+                'quality_score' => 0.90,
+            ];
+        }
+        if (preg_match('/\b(cookie|cookies|biscuit|biscuits|nankhatai)\b/i', $notes)) {
+            return [
+                'category' => 'food',
+                'sub_category' => 'cookie_biscuit',
+                'confidence' => 0.95,
+                'label' => 'Cookies & Biscuits',
+                'tags' => ['cookie', 'biscuit', 'nankhatai', 'food'],
+                'quality_score' => 0.90,
+            ];
+        }
+        if (preg_match('/\b(cake|cakes|pastry|pastries|truffle|gateau)\b/i', $notes) && !preg_match('/\bdry\s*cake\b/i', $notes)) {
+            return [
+                'category' => 'food',
+                'sub_category' => 'cake_pastry',
+                'confidence' => 0.95,
+                'label' => 'Celebration Cake & Pastry',
+                'tags' => ['cake', 'pastry', 'celebration', 'dessert', 'food'],
+                'quality_score' => 0.92,
+            ];
+        }
+        if (preg_match('/\b(muffin|muffins|cupcake|cupcakes|drycake|dry\s*cake|bar\s*cake)\b/i', $notes)) {
+            return [
+                'category' => 'food',
+                'sub_category' => 'muffin_cupcake',
+                'confidence' => 0.95,
+                'label' => 'Muffins & Tea Cakes',
+                'tags' => ['muffin', 'cupcake', 'drycake', 'food'],
+                'quality_score' => 0.88,
             ];
         }
 
-        if (preg_match('/\b(catalogue|menu|price list|rate card)\b/i', $notes)) {
+        // Generic food
+        if (preg_match('/\b(food|eatery|confectionery|baked|pastry)\b/i', $notes)) {
+            return [
+                'category' => 'food',
+                'sub_category' => null,
+                'confidence' => 0.90,
+                'label' => 'Bakery Specialty',
+                'tags' => ['food', 'bakery', 'specialty'],
+                'quality_score' => 0.85,
+            ];
+        }
+
+        // Menu & Catalogue
+        if (preg_match('/\b(catalogue|menu|price\s*list|rate\s*card)\b/i', $notes)) {
             return [
                 'category' => 'menu_catalogue',
+                'sub_category' => null,
                 'confidence' => 0.95,
-                'label' => 'Menu & Catalogue',
+                'label' => 'Product Catalogue',
                 'tags' => ['menu', 'catalogue'],
+                'quality_score' => 0.85,
             ];
         }
 
+        // Press & Promo
         if (preg_match('/\b(newspaper|clipping|article|coverage|award|certificate|press)\b/i', $notes)) {
             return [
                 'category' => 'promo_graphic',
+                'sub_category' => null,
                 'confidence' => 0.92,
                 'label' => 'News & Press Feature',
                 'tags' => ['press', 'feature', 'promo'],
+                'quality_score' => 0.85,
             ];
         }
 
@@ -187,15 +359,18 @@ class ImageClassificationService
      */
     protected function classifyFromFilename(string $fileName): ?array
     {
-        $base = strtolower(pathinfo($fileName, PATHINFO_FILENAME));
+        $cleanBase = $this->stripWatermarkTokens($fileName);
+        $base = strtolower($cleanBase);
 
-        // Logo detection: logo, icon, favicon, cropped-512
+        // Logo detection: logo, icon, favicon, cropped-512, brandmark
         if (preg_match('/(logo|icon|favicon|brand[-_]mark|cropped[-_]512)/i', $base)) {
             return [
                 'category' => 'logo',
+                'sub_category' => null,
                 'confidence' => 0.92,
                 'label' => 'Brand Logo',
                 'tags' => ['logo', 'brand'],
+                'quality_score' => 0.95,
             ];
         }
 
@@ -203,9 +378,11 @@ class ImageClassificationService
         if (preg_match('/(founder|patriarch|mahamad)/i', $base)) {
             return [
                 'category' => 'founder',
+                'sub_category' => null,
                 'confidence' => 0.90,
-                'label' => 'Founder',
+                'label' => 'Founder Portrait',
                 'tags' => ['founder', 'heritage'],
+                'quality_score' => 0.90,
             ];
         }
 
@@ -213,19 +390,121 @@ class ImageClassificationService
         if (preg_match('/(team|staff|director|leader|dilawar|wahab)/i', $base)) {
             return [
                 'category' => 'team',
+                'sub_category' => null,
                 'confidence' => 0.88,
                 'label' => 'Team & Leadership',
                 'tags' => ['team'],
+                'quality_score' => 0.85,
             ];
         }
 
-        // Food & Bakery products
-        if (preg_match('/(bread|cake|muffin|cookie|khari|toast|biscuit|pastry|drycake|pastries|cupcake|doughnut|bhatti)/i', $base)) {
+        // Hotel Room detection
+        if (preg_match('/(suite|presidential|exec)/i', $base)) {
+            return [
+                'category' => 'room',
+                'sub_category' => 'room_suite',
+                'confidence' => 0.90,
+                'label' => 'Executive Suite',
+                'tags' => ['room', 'suite'],
+                'quality_score' => 0.92,
+            ];
+        }
+        if (preg_match('/(triple|family[-_]?room)/i', $base)) {
+            return [
+                'category' => 'room',
+                'sub_category' => 'room_triple',
+                'confidence' => 0.90,
+                'label' => 'Family Triple Bedroom',
+                'tags' => ['room', 'triple'],
+                'quality_score' => 0.90,
+            ];
+        }
+        if (preg_match('/(double|deluxe|standard[-_]?room|bedroom)/i', $base)) {
+            return [
+                'category' => 'room',
+                'sub_category' => 'room_double',
+                'confidence' => 0.90,
+                'label' => 'Deluxe Bedroom',
+                'tags' => ['room', 'double'],
+                'quality_score' => 0.90,
+            ];
+        }
+
+        // Hotel Amenities / Facilities
+        if (preg_match('/(pool|swimming)/i', $base)) {
+            return [
+                'category' => 'facility',
+                'sub_category' => 'swimming_pool',
+                'confidence' => 0.90,
+                'label' => 'Swimming Pool',
+                'tags' => ['facility', 'pool'],
+                'quality_score' => 0.90,
+            ];
+        }
+        if (preg_match('/(gym|fitness)/i', $base)) {
+            return [
+                'category' => 'facility',
+                'sub_category' => 'gym_fitness',
+                'confidence' => 0.90,
+                'label' => 'Fitness Center',
+                'tags' => ['facility', 'gym'],
+                'quality_score' => 0.88,
+            ];
+        }
+
+        // Bakery Subcategories by explicit filename tokens
+        if (preg_match('/(bread|pav|loaf|buns)/i', $base)) {
             return [
                 'category' => 'food',
-                'confidence' => 0.90,
-                'label' => ucwords(str_replace(['_', '-'], ' ', $base)),
-                'tags' => ['food', 'specialty'],
+                'sub_category' => 'bread',
+                'confidence' => 0.92,
+                'label' => 'Fresh Breads & Pav',
+                'tags' => ['bread', 'pav', 'loaf', 'baked'],
+                'quality_score' => 0.90,
+            ];
+        }
+
+        if (preg_match('/(khari|toast|rusk|rusks|puff|maske)/i', $base)) {
+            return [
+                'category' => 'food',
+                'sub_category' => 'khari_toast',
+                'confidence' => 0.92,
+                'label' => 'Crispy Khari & Toast',
+                'tags' => ['khari', 'toast', 'rusk', 'puff'],
+                'quality_score' => 0.90,
+            ];
+        }
+
+        if (preg_match('/(cookie|biscuit|nankhatai)/i', $base)) {
+            return [
+                'category' => 'food',
+                'sub_category' => 'cookie_biscuit',
+                'confidence' => 0.92,
+                'label' => 'Handcrafted Cookies & Biscuits',
+                'tags' => ['cookie', 'biscuit', 'nankhatai'],
+                'quality_score' => 0.90,
+            ];
+        }
+
+        if (preg_match('/(muffin|cupcake|drycake|barcake)/i', $base)) {
+            return [
+                'category' => 'food',
+                'sub_category' => 'muffin_cupcake',
+                'confidence' => 0.92,
+                'label' => 'Muffins & Tea Cakes',
+                'tags' => ['muffin', 'cupcake', 'drycake'],
+                'quality_score' => 0.88,
+            ];
+        }
+
+        if (preg_match('/(cake|pastry|gateau|truffle)/i', $base) && !preg_match('/dry/i', $base)) {
+            return [
+                'category' => 'food',
+                'sub_category' => 'cake_pastry',
+                'confidence' => 0.92,
+                'label' => 'Celebration Cake & Pastry',
+                'tags' => ['cake', 'pastry', 'celebration'],
+                'quality_score' => 0.92,
             ];
         }
 
@@ -233,9 +512,11 @@ class ImageClassificationService
         if (preg_match('/(branch|outlet|store[-_]?front|tarabai|rankala|mahaveer)/i', $base)) {
             return [
                 'category' => 'branch',
+                'sub_category' => null,
                 'confidence' => 0.88,
                 'label' => 'Branch Storefront',
                 'tags' => ['branch', 'storefront'],
+                'quality_score' => 0.88,
             ];
         }
 
@@ -243,9 +524,11 @@ class ImageClassificationService
         if (preg_match('/(menu|catalogue|price[-_]?list|rate[-_]?card)/i', $base)) {
             return [
                 'category' => 'menu_catalogue',
+                'sub_category' => null,
                 'confidence' => 0.90,
                 'label' => 'Product Catalogue',
                 'tags' => ['catalogue', 'menu'],
+                'quality_score' => 0.85,
             ];
         }
 
@@ -253,19 +536,11 @@ class ImageClassificationService
         if (preg_match('/(news|paper|clipping|article|award|press|featured)/i', $base)) {
             return [
                 'category' => 'promo_graphic',
+                'sub_category' => null,
                 'confidence' => 0.85,
                 'label' => 'Press Coverage',
                 'tags' => ['news', 'press'],
-            ];
-        }
-
-        // Watermarked cake or product photos
-        if (preg_match('/(ezy[-_]watermark|watermark)/i', $base)) {
-            return [
-                'category' => 'food',
-                'confidence' => 0.85,
-                'label' => 'Specialty Cake Showcase',
-                'tags' => ['food', 'cake', 'custom-order'],
+                'quality_score' => 0.85,
             ];
         }
 
@@ -285,22 +560,24 @@ class ImageClassificationService
 
         // Small square images (e.g. 100x100 to 400x400)
         if ($width <= 400 && $height <= 400 && $ratio >= 0.85 && $ratio <= 1.15) {
-            // If PNG or has 'logo' or 'icon' in name, likely logo
             if (str_contains($mimeType, 'png') || str_contains(strtolower($fileName), 'logo') || str_contains(strtolower($fileName), 'icon')) {
                 return [
                     'category' => 'logo',
+                    'sub_category' => null,
                     'confidence' => 0.88,
                     'label' => 'Brand Logo / Icon',
                     'tags' => ['logo', 'icon'],
+                    'quality_score' => 0.90,
                 ];
             }
 
-            // Small square food or category thumbnail
             return [
                 'category' => 'food',
-                'confidence' => 0.75,
-                'label' => 'Category Thumbnail',
-                'tags' => ['category-thumbnail', 'food'],
+                'sub_category' => null,
+                'confidence' => 0.70,
+                'label' => 'Product Photo',
+                'tags' => ['product', 'food'],
+                'quality_score' => 0.80,
             ];
         }
 
@@ -308,19 +585,23 @@ class ImageClassificationService
         if ($ratio < 0.75 && $height >= 500) {
             return [
                 'category' => 'founder',
+                'sub_category' => null,
                 'confidence' => 0.70,
                 'label' => 'Portrait Photo',
                 'tags' => ['portrait'],
+                'quality_score' => 0.85,
             ];
         }
 
-        // Standard photos (ratio between 1.2 and 1.8)
-        if ($ratio >= 1.2 && $ratio <= 1.8 && $width >= 600) {
+        // Wide landscape photos (ratio between 1.3 and 2.0, width >= 800)
+        if ($ratio >= 1.3 && $ratio <= 2.0 && $width >= 800) {
             return [
                 'category' => 'gallery',
+                'sub_category' => null,
                 'confidence' => 0.75,
-                'label' => 'Business Photo',
-                'tags' => ['gallery'],
+                'label' => 'Business Photograph',
+                'tags' => ['gallery', 'landscape'],
+                'quality_score' => 0.88,
             ];
         }
 
@@ -346,30 +627,40 @@ class ImageClassificationService
             }
 
             $categoriesList = implode(', ', self::CATEGORIES);
+            $subCategoriesList = implode(', ', self::SUB_CATEGORIES);
+
             $systemPrompt = <<<SYS
-You are VerityWeb's Precision Image Classifier for business websites.
-Categorize the provided business photograph or graphic into EXACTLY ONE of these categories:
-[{$categoriesList}]
+You are VerityWeb's Precision Multimodal Image Classifier for business websites.
+Inspect the provided image and classify it strictly and accurately.
 
-Rules:
-- logo: Business emblem, wordmark, badge, brand symbol, or favicon.
-- founder: The founder, original owner, historical patriarch, or historic portrait.
-- exterior: Outdoor view of the building, shopfront, facade, or street sign.
-- interior: Indoor dining area, counter, bakery kitchen, wood-fired oven, baking trays, workshop.
-- food: Prepared baked goods, cakes, bread loaves, cookies, pastries, muffins, khari, savories.
-- product: Packaged retail products, branded boxes, containers.
-- menu_catalogue: Printed menu, price list, brochure with rates, rate chart.
-- team: Current owners, managers, bakers, staff group portrait.
+Categories: [{$categoriesList}]
+Sub-categories: [{$subCategoriesList}]
+
+Classification Rules:
+- logo: Emblem, brandmark, wordmark, favicon, or brand icon.
+- founder: The founder, historic owner, patriarch portrait.
+- exterior: Outdoor building facade, storefront exterior, signage.
+- interior: Indoor dining area, counter, bakery kitchen, bhatti/wood-fired oven, workshop.
+- food: Prepared foods, bakery items, dishes, confectionery.
+- room: Hotel or lodging bedrooms (sub_category: room_double, room_triple, room_suite).
+- facility: Hotel or venue amenities (sub_category: swimming_pool, gym_fitness, restaurant_dining).
+- product: Packaged retail merchandise, boxed goods, retail shelf.
+- menu_catalogue: Printed price list, menu card, product brochure.
+- team: Current staff, bakers, management team portrait.
 - branch: Specific retail outlet storefront or branch location.
-- gallery: General business ambience, historical photo, or showcase shot.
-- promo_graphic: Newspaper cutting, award certificate, press article, advertising flyer.
-- other_or_unknown: Unclear, abstract, or irrelevant image.
+- gallery: General business photograph, historical photo, or showcase shot.
+- promo_graphic: Newspaper article, award certificate, advertising flyer.
+- other_or_unknown: Irrelevant or abstract graphic.
 
-Confidence MUST be a float between 0.00 and 1.00.
-Respond strictly with valid JSON.
+Precision Requirements:
+1. NEVER label an image as 'cake' or 'Specialty Cake Showcase' if it depicts breads, pav, rusks, khari, cookies, a room, or an exterior.
+2. Label MUST be an authentic, concise human-readable description of the visual subject of THIS SPECIFIC image (e.g., "Fresh White Bread Loaves", "Crispy Maske Khari", "Chocolate Birthday Cake", "Deluxe Double Bedroom", "Outdoor Poolside").
+3. Tags must contain 3 to 6 specific descriptive visual tokens.
+4. Confidence and quality_score must be floats between 0.00 and 1.00.
 SYS;
 
-            $userPrompt = "Filename: {$fileName}. Classify this image accurately.";
+            $userPrompt = "Filename: {$fileName}. Classify this image accurately into category, sub_category, label, tags, quality_score, and confidence.";
+
             $schema = [
                 'type' => 'OBJECT',
                 'properties' => [
@@ -377,7 +668,11 @@ SYS;
                         'type' => 'STRING',
                         'enum' => self::CATEGORIES,
                     ],
+                    'sub_category' => [
+                        'type' => 'STRING',
+                    ],
                     'confidence' => ['type' => 'NUMBER'],
+                    'quality_score' => ['type' => 'NUMBER'],
                     'label' => ['type' => 'STRING'],
                     'tags' => [
                         'type' => 'ARRAY',
@@ -396,7 +691,9 @@ SYS;
             if (is_array($response) && !empty($response['category']) && in_array($response['category'], self::CATEGORIES, true)) {
                 return [
                     'category' => $response['category'],
+                    'sub_category' => !empty($response['sub_category']) ? $response['sub_category'] : null,
                     'confidence' => (float) ($response['confidence'] ?? 0.85),
+                    'quality_score' => (float) ($response['quality_score'] ?? 0.85),
                     'label' => $response['label'] ?? ucwords(str_replace(['_', '-'], ' ', pathinfo($fileName, PATHINFO_FILENAME))),
                     'tags' => $response['tags'] ?? [],
                 ];
@@ -424,6 +721,8 @@ SYS;
             'team' => [],
             'hero_candidate' => null,
             'food_and_products' => [],
+            'rooms' => [],
+            'facilities' => [],
             'branches' => [],
             'gallery' => [],
             'press_and_promo' => [],
@@ -433,9 +732,14 @@ SYS;
         foreach ($evidences as $ev) {
             $meta = $ev->metadata ?? [];
             $category = $meta['category'] ?? null;
+            $subCategory = $meta['sub_category'] ?? null;
             $confidence = (float) ($meta['confidence'] ?? 0.85);
+            $qualityScore = (float) ($meta['quality_score'] ?? 0.80);
             $cleanTitle = $meta['label'] ?? ucwords(str_replace(['_', '-'], ' ', pathinfo($ev->file_name, PATHINFO_FILENAME)));
             $url = route('sites.asset', [$project->slug, $ev->id]);
+            $isPdfEmbedded = !empty($meta['is_pdf_embedded']);
+            $w = $meta['width'] ?? 0;
+            $h = $meta['height'] ?? 0;
 
             $asset = [
                 'id' => $ev->id,
@@ -443,14 +747,23 @@ SYS;
                 'title' => $cleanTitle,
                 'url' => $url,
                 'category' => $category,
+                'sub_category' => $subCategory,
                 'confidence' => $confidence,
-                'width' => $meta['width'] ?? 0,
-                'height' => $meta['height'] ?? 0,
+                'quality_score' => $qualityScore,
+                'width' => $w,
+                'height' => $h,
                 'tags' => $meta['tags'] ?? [],
+                'is_pdf_embedded' => $isPdfEmbedded,
             ];
 
-            // If confidence is low, place in unassigned media library
-            if ($confidence < 0.70 && $category !== 'logo') {
+            // Filter out tiny PDF-embedded icons/fragments from main showcase
+            if ($isPdfEmbedded && $w < 150 && $h < 150 && $category !== 'logo') {
+                $classified['unassigned'][] = $asset;
+                continue;
+            }
+
+            // Low confidence items go to unassigned
+            if ($confidence < 0.65 && $category !== 'logo') {
                 $classified['unassigned'][] = $asset;
                 continue;
             }
@@ -484,12 +797,20 @@ SYS;
                     $classified['food_and_products'][] = $asset;
                     break;
 
+                case 'room':
+                    $classified['rooms'][] = $asset;
+                    break;
+
+                case 'facility':
+                    $classified['facilities'][] = $asset;
+                    break;
+
                 case 'branch':
                 case 'exterior':
                 case 'interior':
                     $classified['branches'][] = $asset;
                     // Potential hero candidate if landscape and wide
-                    if (!$classified['hero_candidate'] && ($asset['width'] >= 600 || $asset['width'] == 0)) {
+                    if (!$classified['hero_candidate'] && ($w >= 600 || $w == 0)) {
                         $classified['hero_candidate'] = $asset;
                     }
                     break;
@@ -505,11 +826,16 @@ SYS;
             }
         }
 
-        // If no exterior/interior hero candidate was found, pick an aesthetic food photo as hero (NEVER a logo or founder)
-        if (!$classified['hero_candidate'] && !empty($classified['food_and_products'])) {
-            foreach ($classified['food_and_products'] as $prod) {
-                if ($prod['category'] !== 'logo' && $prod['category'] !== 'founder') {
-                    $classified['hero_candidate'] = $prod;
+        // If no exterior/interior hero candidate was found, pick an aesthetic food or room photo
+        // (NEVER a logo, founder, or tiny pdf embedded icon)
+        if (!$classified['hero_candidate']) {
+            $pool = array_merge($classified['rooms'], $classified['food_and_products'], $classified['gallery']);
+            foreach ($pool as $candidate) {
+                if ($candidate['category'] !== 'logo'
+                    && $candidate['category'] !== 'founder'
+                    && (!$candidate['is_pdf_embedded'] || ($candidate['width'] >= 500))
+                ) {
+                    $classified['hero_candidate'] = $candidate;
                     break;
                 }
             }

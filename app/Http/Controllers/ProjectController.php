@@ -508,11 +508,37 @@ class ProjectController extends Controller
     {
         $this->authorizeOwner($request, $project);
 
-        $project->sections_data = $generationService->generateWebsite($project);
-        $project->status = 'ready_to_edit';
-        $project->save();
+        // Preserve snapshot of existing data so a generation failure never overwrites valid content.
+        $previousSectionsData = $project->sections_data;
 
-        return redirect()->route('projects.editor', $project->id);
+        try {
+            $generated = $generationService->generateWebsite($project);
+
+            // generateWebsite() always returns an array (deterministic fallback when AI fails).
+            // An empty or missing 'sections' key indicates a catastrophic internal failure.
+            if (empty($generated) || !isset($generated['sections'])) {
+                throw new \RuntimeException('Website generation returned unexpected empty result.');
+            }
+
+            $project->sections_data = $generated;
+            $project->status = 'ready_to_edit';
+            $project->save();
+
+            return redirect()->route('projects.editor', $project->id);
+        } catch (\Throwable $e) {
+            Log::error('Website generation failed for project ' . $project->id . ': ' . $e->getMessage());
+
+            // Restore previous data — never leave the project in a broken state.
+            if ($previousSectionsData !== null) {
+                $project->sections_data = $previousSectionsData;
+                $project->save();
+            }
+
+            return back()->withErrors([
+                'generation' => 'Website generation failed: ' . $e->getMessage()
+                    . ' Your existing project data has been preserved. Please try again.',
+            ]);
+        }
     }
 
     public function editor(Request $request, BusinessProject $project): Response

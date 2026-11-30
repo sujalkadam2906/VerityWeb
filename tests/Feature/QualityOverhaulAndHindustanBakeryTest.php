@@ -36,12 +36,21 @@ class QualityOverhaulAndHindustanBakeryTest extends TestCase
         $this->docService = app(DocumentProcessingService::class);
     }
 
+    protected function getDatasetPhotosPath(): string
+    {
+        $primary = base_path('testing_data/1. Hindustan_Bakery_VerityWeb_Dataset/06_Real_Business_Photographs');
+        if (file_exists($primary)) {
+            return $primary;
+        }
+        return base_path('Hindustan_Bakery_VerityWeb_Dataset/06_Real_Business_Photographs');
+    }
+
     /**
      * Test 1: Image classification correctly identifies business logo, founder, food categories, and leadership.
      */
     public function test_image_classification_identifies_key_assets_accurately(): void
     {
-        $datasetPath = base_path('Hindustan_Bakery_VerityWeb_Dataset/06_Real_Business_Photographs');
+        $datasetPath = $this->getDatasetPhotosPath();
 
         // Test Logo Classification
         $logoFile = "{$datasetPath}/hindustan-bakery-1.webp";
@@ -226,7 +235,7 @@ class QualityOverhaulAndHindustanBakeryTest extends TestCase
             'slug' => 'hindustan-bakery-kolhapur',
         ]);
 
-        $datasetPath = base_path('Hindustan_Bakery_VerityWeb_Dataset/06_Real_Business_Photographs');
+        $datasetPath = $this->getDatasetPhotosPath();
 
         // Attach genuine images
         $sampleImages = [

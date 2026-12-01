@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import Icon from '@/Components/Icon';
 import Badge from '@/Components/Badge';
@@ -12,6 +12,11 @@ interface Project {
     city: string;
     category: string;
     slug: string;
+    preview_token?: string | null;
+    client_approval_status?: 'pending' | 'changes_requested' | 'approved' | string;
+    client_feedback?: Array<{ id: string; author: string; message: string; status: string; created_at: string }>;
+    package_tier?: 'starter' | 'business' | 'premium' | null;
+    maintenance_status?: 'none' | 'active' | 'paused';
     is_published: boolean;
     status: string;
     kind: string;
@@ -36,9 +41,30 @@ interface PublishProps {
 
 export default function Publish({ project, readiness }: PublishProps) {
     const [copied, setCopied] = useState(false);
+    const [copiedPreview, setCopiedPreview] = useState(false);
     const { data, setData, post, processing, errors } = useForm({
         slug: project.slug,
     });
+
+    const previewUrl = project.preview_token
+        ? `${window.location.origin}/preview/${project.preview_token}`
+        : null;
+
+    const handleGeneratePreview = () => {
+        router.post(route('projects.preview-link', project.id), {}, { preserveScroll: true });
+    };
+
+    const handleCopyPreview = () => {
+        if (!previewUrl) return;
+        navigator.clipboard?.writeText(previewUrl).then(() => {
+            setCopiedPreview(true);
+            setTimeout(() => setCopiedPreview(false), 3000);
+        });
+    };
+
+    const handleDeliveryUpdate = (field: 'package_tier' | 'maintenance_status', value: string) => {
+        router.patch(route('projects.update-delivery', project.id), { [field]: value || null }, { preserveScroll: true });
+    };
 
     const websiteThemeTokens = getThemeTokens(project.theme_settings?.theme);
 
@@ -247,6 +273,100 @@ export default function Publish({ project, readiness }: PublishProps) {
                                 </button>
                             )}
                         </form>
+
+                        {/* Client Draft Preview, Approval & Delivery Tracking */}
+                        <div className="pt-5 border-t border-app-border space-y-4">
+                            <div className="flex items-center justify-between">
+                                <h4 className="text-xs font-semibold uppercase tracking-wider text-app-secondary">
+                                    Client Review & Delivery
+                                </h4>
+                                <span
+                                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                        project.client_approval_status === 'approved'
+                                            ? 'bg-app-success-bg text-app-success'
+                                            : project.client_approval_status === 'changes_requested'
+                                                ? 'bg-app-warning-bg text-app-warning'
+                                                : 'bg-app-elevated text-app-secondary'
+                                    }`}
+                                >
+                                    {project.client_approval_status === 'approved'
+                                        ? 'Client Approved'
+                                        : project.client_approval_status === 'changes_requested'
+                                            ? 'Changes Requested'
+                                            : 'Pending Review'}
+                                </span>
+                            </div>
+
+                            {previewUrl ? (
+                                <div className="flex gap-2">
+                                    <a
+                                        href={previewUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="flex-1 truncate rounded-lg border border-app-border bg-app-elevated px-3 py-2 text-xs text-app-primary hover:underline"
+                                    >
+                                        {previewUrl}
+                                    </a>
+                                    <button
+                                        type="button"
+                                        onClick={handleCopyPreview}
+                                        className="rounded-lg border border-app-border bg-app-surface px-3 py-2 text-xs font-medium text-app-primary hover:bg-app-elevated"
+                                    >
+                                        {copiedPreview ? 'Copied!' : 'Copy Preview'}
+                                    </button>
+                                </div>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={handleGeneratePreview}
+                                    className="w-full rounded-lg border border-app-border bg-app-elevated px-4 py-2.5 text-xs font-semibold text-app-primary hover:bg-app-surface"
+                                >
+                                    Generate Client Draft Preview Link
+                                </button>
+                            )}
+
+                            {project.client_feedback && project.client_feedback.length > 0 && (
+                                <div className="space-y-1.5 rounded-lg bg-app-elevated p-3 border border-app-border max-h-32 overflow-y-auto">
+                                    {project.client_feedback.slice(-3).map((fb) => (
+                                        <div key={fb.id} className="text-[11px] text-app-primary">
+                                            <span className="font-semibold">{fb.author}:</span> {fb.message}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-[11px] font-semibold text-app-secondary mb-1">
+                                        Package Tier
+                                    </label>
+                                    <select
+                                        value={project.package_tier || ''}
+                                        onChange={(e) => handleDeliveryUpdate('package_tier', e.target.value)}
+                                        className="w-full rounded-lg border border-app-border bg-app-elevated px-2.5 py-2 text-xs text-app-primary"
+                                    >
+                                        <option value="">Unassigned</option>
+                                        <option value="starter">Starter (₹4,999)</option>
+                                        <option value="business">Business (₹8,999)</option>
+                                        <option value="premium">Premium (₹14,999+)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-[11px] font-semibold text-app-secondary mb-1">
+                                        Maintenance
+                                    </label>
+                                    <select
+                                        value={project.maintenance_status || 'none'}
+                                        onChange={(e) => handleDeliveryUpdate('maintenance_status', e.target.value)}
+                                        className="w-full rounded-lg border border-app-border bg-app-elevated px-2.5 py-2 text-xs text-app-primary"
+                                    >
+                                        <option value="none">None</option>
+                                        <option value="active">Active Care Plan</option>
+                                        <option value="paused">Paused</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

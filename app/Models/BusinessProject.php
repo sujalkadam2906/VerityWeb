@@ -24,9 +24,16 @@ class BusinessProject extends Model
         'kind',
         'onboarding_mode',
         'slug',
+        'preview_token',
+        'client_approval_status',
+        'client_feedback',
+        'package_tier',
+        'maintenance_status',
         'is_published',
         'theme_settings',
         'sections_data',
+        'published_snapshot',
+        'published_at',
         'profile_data',
     ];
 
@@ -34,8 +41,11 @@ class BusinessProject extends Model
         'links' => 'array',
         'theme_settings' => 'array',
         'sections_data' => 'array',
+        'published_snapshot' => 'array',
+        'client_feedback' => 'array',
         'profile_data' => 'array',
         'is_published' => 'boolean',
+        'published_at' => 'datetime',
     ];
 
     public function user(): BelongsTo

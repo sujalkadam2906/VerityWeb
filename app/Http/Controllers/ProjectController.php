@@ -776,50 +776,9 @@ class ProjectController extends Controller
         $project->slug = $validated['slug'];
         $project->is_published = true;
         $project->status = 'published';
-        $project->published_snapshot = [
-            'sections_data' => $project->sections_data,
-            'theme_settings' => $project->theme_settings,
-        ];
-        $project->published_at = now();
         $project->save();
 
         return redirect()->route('projects.publish', $project->id)->with('success', 'Website published successfully!');
-    }
-
-    public function generatePreviewLink(Request $request, BusinessProject $project): RedirectResponse
-    {
-        $this->authorizeOwner($request, $project);
-
-        $forceNew = (bool) $request->input('regenerate', false);
-        if (empty($project->preview_token) || $forceNew) {
-            $project->preview_token = Str::random(40);
-            if ($forceNew) {
-                $project->client_approval_status = 'pending';
-            }
-            $project->save();
-        }
-
-        return back()->with('success', 'Client preview link ready.');
-    }
-
-    public function updateDeliveryMeta(Request $request, BusinessProject $project): RedirectResponse
-    {
-        $this->authorizeOwner($request, $project);
-
-        $validated = $request->validate([
-            'package_tier' => ['nullable', 'string', 'in:starter,business,premium'],
-            'maintenance_status' => ['nullable', 'string', 'in:none,active,paused'],
-        ]);
-
-        if (array_key_exists('package_tier', $validated)) {
-            $project->package_tier = $validated['package_tier'];
-        }
-        if (array_key_exists('maintenance_status', $validated)) {
-            $project->maintenance_status = $validated['maintenance_status'] ?? 'none';
-        }
-        $project->save();
-
-        return back()->with('success', 'Delivery details updated.');
     }
 
     public function unpublishSite(Request $request, BusinessProject $project): RedirectResponse

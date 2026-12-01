@@ -591,15 +591,20 @@ class ProjectController extends Controller
         $imageAssets = $project->evidences()
             ->where('file_type', 'image')
             ->get()
+            ->filter(fn ($ev) => ($ev->metadata['is_usable'] ?? true) !== false)
             ->map(function ($ev) use ($project) {
                 return [
                     'id' => $ev->id,
                     'file_name' => $ev->file_name,
+                    'title' => $ev->metadata['label'] ?? ucwords(str_replace(['_', '-'], ' ', pathinfo($ev->file_name, PATHINFO_FILENAME))),
                     'url' => route('sites.asset', [$project->slug, $ev->id]),
                     'category' => $ev->metadata['category'] ?? 'gallery_photo',
+                    'sub_category' => $ev->metadata['sub_category'] ?? null,
+                    'quality_score' => $ev->metadata['quality_score'] ?? 0.80,
                     'page' => $ev->metadata['page'] ?? null,
                     'width' => $ev->metadata['width'] ?? null,
                     'height' => $ev->metadata['height'] ?? null,
+                    'is_pdf_embedded' => !empty($ev->metadata['is_pdf_embedded']),
                 ];
             })
             ->values()

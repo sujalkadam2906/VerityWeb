@@ -129,6 +129,8 @@ export interface ProjectData {
         address?: string;
         phone?: string;
         category_key?: string;
+        hero_image_position?: 'center' | 'top' | 'bottom';
+        hero_image_fit?: 'cover' | 'contain';
     } | null;
     image_assets?: ImageAsset[];
 }
@@ -136,9 +138,11 @@ export interface ProjectData {
 export interface PublicProps {
     project: ProjectData;
     viewportMode?: 'desktop' | 'tablet' | 'mobile';
+    onSelectSection?: (section: string) => void;
+    activeEditorSection?: string;
 }
 
-export default function PublicSiteView({ project, viewportMode = 'desktop' }: PublicProps) {
+export default function PublicSiteView({ project, viewportMode = 'desktop', onSelectSection }: PublicProps) {
     const isMobile = viewportMode === 'mobile';
     const isTablet = viewportMode === 'tablet';
 
@@ -175,7 +179,18 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
     const headline = project.sections_data?.hero?.heading || project.sections_data?.headline || project.name;
     const subheadline = project.sections_data?.hero?.subheading || project.sections_data?.subheadline || project.description || (project.city ? `Located in ${project.city}.` : '');
     const heroBadge = project.sections_data?.hero?.hero_badge || project.sections_data?.hero_badge || [project.category, project.city].filter(Boolean).join(' · ');
-    const heroImage = project.sections_data?.hero?.image || project.sections_data?.hero_image || (project.image_assets && project.image_assets.length > 0 ? project.image_assets[0].url : null);
+    const explicitHeroImg = project.sections_data?.hero?.image !== undefined
+        ? project.sections_data.hero.image
+        : project.sections_data?.hero_image;
+    const heroImage = explicitHeroImg !== undefined
+        ? explicitHeroImg
+        : (project.image_assets && project.image_assets.length > 0 ? project.image_assets[0].url : null);
+    const heroPosClass = project.sections_data?.hero_image_position === 'top'
+        ? 'object-top'
+        : project.sections_data?.hero_image_position === 'bottom'
+            ? 'object-bottom'
+            : 'object-center';
+    const heroFitClass = project.sections_data?.hero_image_fit === 'contain' ? 'object-contain' : 'object-cover';
     const cta = project.sections_data?.hero?.cta_primary || project.sections_data?.cta || (project.phone ? 'Call to Inquire' : 'Contact Us');
 
     const storyTitle = aboutData?.heading || project.sections_data?.story_title || project.sections_data?.story_headline || `About ${project.name}`;
@@ -467,7 +482,8 @@ export default function PublicSiteView({ project, viewportMode = 'desktop' }: Pu
                                                     <img
                                                         src={heroImage}
                                                         alt={headline}
-                                                        className={`w-full ${isMobile ? 'h-60' : 'h-80 sm:h-96'} object-cover transform hover:scale-105 transition-transform duration-700`}
+                                                        onClick={onSelectSection ? () => onSelectSection('Hero') : undefined}
+                                                        className={`w-full ${isMobile ? 'h-60' : 'h-80 sm:h-96'} ${heroFitClass} ${heroPosClass} transform hover:scale-105 transition-transform duration-700 ${onSelectSection ? 'cursor-pointer' : ''}`}
                                                     />
                                                 </div>
                                             ) : (

@@ -218,6 +218,7 @@ class ImageAssignmentReliabilityTest extends TestCase
         $this->createImageEvidence($project, 'ezy-watermark-bread-100.jpg', 'food', 'bread', ['bread'], 'Fresh White Bread');
         $this->createImageEvidence($project, 'ezy-watermark-khari-100.jpg', 'food', 'khari_toast', ['khari'], 'Butter Maske Khari');
         $this->createImageEvidence($project, 'ezy-watermark-store-100.jpg', 'branch', null, ['storefront'], 'Tarabai Road Branch');
+        $this->createImageEvidence($project, 'ezy-watermark-counter-100.jpg', 'gallery', null, ['counter'], 'Bakery Counter Display');
 
         $siteData = $this->generator->generateWebsite($project);
         $gallery = $siteData['gallery'] ?? [];
@@ -357,5 +358,62 @@ class ImageAssignmentReliabilityTest extends TestCase
         $this->assertStringContainsString((string)$cookies->id, $categories[2]['image_url']);
         $this->assertStringContainsString((string)$cake->id, $categories[3]['image_url']);
         $this->assertStringContainsString((string)$muffins->id, $categories[4]['image_url']);
+    }
+
+    /**
+     * Test 9: Lodging with guided products_services assigns room photos uniquely and generates lodging FAQs.
+     */
+    public function test_lodging_guided_rooms_get_unique_room_images_and_lodging_faqs(): void
+    {
+        $project = BusinessProject::create([
+            'user_id' => $this->user->id,
+            'name' => 'Hotel Impression Lodging Deluxe',
+            'city' => 'Kolhapur',
+            'category' => 'Hotel & Lodging',
+            'slug' => 'hotel-impression-unique-test',
+            'address' => 'Near Station Road, Kolhapur',
+            'phone' => '+91-231-2641642',
+            'description' => 'Comfortable lodging in Kolhapur with standard and triple rooms.',
+        ]);
+
+        \App\Models\BusinessFact::create([
+            'business_project_id' => $project->id,
+            'fact_key' => 'products_services',
+            'fact_type' => 'structured',
+            'source_label' => 'Guided Onboarding',
+            'fact_value' => json_encode([
+                ['name' => 'Standard Room', 'category' => 'Room', 'desc' => 'Double bed room with attached bathroom.'],
+                ['name' => 'Triple Room', 'category' => 'Room', 'desc' => 'Three single beds for families or groups.'],
+            ]),
+            'status' => 'confirmed',
+            'user_confirmed' => true,
+        ]);
+
+        $reception = $this->createImageEvidence($project, '01_reception_desk_hotel_impression_signage.jpg', 'interior', 'reception', ['reception', 'desk'], 'Reception Desk');
+        $double = $this->createImageEvidence($project, '03_room_double_bed.jpg', 'room', 'room_double', ['double', 'bed'], 'Standard Double Room');
+        $triple = $this->createImageEvidence($project, '04_room_three_beds_impression_pillowcases.jpg', 'room', 'room_triple', ['triple', 'three', 'beds'], 'Triple Room');
+        $bath = $this->createImageEvidence($project, '05_bathroom.jpg', 'facility', 'bathroom', ['bathroom'], 'Attached Bathroom');
+        $corridor = $this->createImageEvidence($project, '06_corridor_room_101.jpg', 'gallery', null, ['corridor'], 'Hotel Corridor');
+
+        $site = $this->generator->generateBaselineWebsite($project);
+
+        // Hero gets reception, Standard Room gets double, Triple Room gets triple, Gallery gets remaining only
+        $this->assertEquals(route('sites.asset', [$project->slug, $reception->id]), $site['hero']['image']);
+        $this->assertCount(2, $site['offerings']);
+        $this->assertEquals(route('sites.asset', [$project->slug, $double->id]), $site['offerings'][0]['image']);
+        $this->assertEquals(route('sites.asset', [$project->slug, $triple->id]), $site['offerings'][1]['image']);
+
+        $allUsedUrls = array_filter([
+            $site['hero']['image'],
+            $site['offerings'][0]['image'],
+            $site['offerings'][1]['image'],
+            ...array_column($site['gallery'] ?? [], 'url'),
+        ]);
+        $this->assertCount(count($allUsedUrls), array_unique($allUsedUrls), 'No image URL may be reused across sections.');
+
+        // FAQs must be lodging-specific, never bakery-hardcoded
+        $faqText = json_encode($site['faqs'] ?? []);
+        $this->assertStringNotContainsString('eggless', strtolower($faqText));
+        $this->assertStringNotContainsString('rankala', strtolower($faqText));
     }
 }

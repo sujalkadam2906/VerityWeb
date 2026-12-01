@@ -122,6 +122,23 @@ class DocumentProcessingService
 
         $fileType = self::ALLOWED_MIMES[$mime] ?? 'document';
         $fullPath = Storage::disk('local')->path($path);
+        $sha256 = @hash_file('sha256', $fullPath) ?: null;
+        $boundedFileName = mb_substr(self::normalizeToUtf8($originalName), 0, 250, 'UTF-8');
+
+        // Deduplicate identical uploads (same filename and content hash) within the same project
+        if ($sha256) {
+            $existing = $project->evidences()
+                ->where('file_type', $fileType)
+                ->where('file_name', $boundedFileName)
+                ->where('file_size', $size)
+                ->get()
+                ->first(fn ($ev) => ($ev->metadata['sha256'] ?? null) === $sha256);
+
+            if ($existing) {
+                Storage::disk('local')->delete($path);
+                return $existing;
+            }
+        }
 
         $extractedText = null;
         $status = 'processed';
@@ -129,6 +146,7 @@ class DocumentProcessingService
             'original_name' => $originalName,
             'extension' => $extension,
             'size' => $size,
+            'sha256' => $sha256,
         ];
 
         if ($fileType === 'pdf') {
@@ -149,34 +167,41 @@ class DocumentProcessingService
                 $metadata['height'] = $height;
                 $metadata['channels'] = $imageInfo['channels'] ?? null;
             }
+
             // Store base64 data to ensure durability across ephemeral container restarts
             $base64 = null;
-            if ($size <= 6 * 1024 * 1024) {
-                $rawImgBytes = @file_get_contents($fullPath);
-                if ($rawImgBytes !== false) {
-                    $base64 = base64_encode($rawImgBytes);
-                    $metadata['base64_data'] = $base64;
-                }
+            $rawImgBytes = ($size > 0 && $size <= 6 * 1024 * 1024) ? @file_get_contents($fullPath) : false;
+            if ($rawImgBytes !== false) {
+                $base64 = base64_encode($rawImgBytes);
+                $metadata['base64_data'] = $base64;
             }
 
-            // Classify image using ImageClassificationService
-            $classification = $this->imageClassifier->classify(
-                $fullPath,
-                $base64,
-                $originalName,
-                $mime,
-                $width,
-                $height
-            );
+            if (!$imageInfo && ($size === 0 || $rawImgBytes === false)) {
+                $status = 'corrupted_image';
+                $metadata['category'] = 'other_or_unknown';
+                $metadata['is_usable'] = false;
+                $metadata['quality_score'] = 0.0;
+                $metadata['label'] = 'Unreadable image file';
+            } else {
+                // Classify image using ImageClassificationService
+                $classification = $this->imageClassifier->classify(
+                    $fullPath,
+                    $base64,
+                    $originalName,
+                    $mime,
+                    $width,
+                    $height
+                );
 
-            $metadata['category'] = $classification['category'];
-            $metadata['sub_category'] = $classification['sub_category'] ?? null;
-            $metadata['confidence'] = $classification['confidence'];
-            $metadata['quality_score'] = $classification['quality_score'] ?? 0.80;
-            $metadata['label'] = $classification['label'];
-            $metadata['tags'] = $classification['tags'];
-            $metadata['is_usable'] = $classification['is_usable'] ?? true;
-            $metadata['model_used'] = $classification['model_used'] ?? null;
+                $metadata['category'] = $classification['category'];
+                $metadata['sub_category'] = $classification['sub_category'] ?? null;
+                $metadata['confidence'] = $classification['confidence'];
+                $metadata['quality_score'] = $classification['quality_score'] ?? 0.80;
+                $metadata['label'] = $classification['label'];
+                $metadata['tags'] = $classification['tags'];
+                $metadata['is_usable'] = $classification['is_usable'] ?? true;
+                $metadata['model_used'] = $classification['model_used'] ?? null;
+            }
         }
 
         // Enforce column bounds and UTF-8 validity for PostgreSQL compatibility

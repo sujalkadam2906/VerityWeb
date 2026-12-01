@@ -452,35 +452,38 @@ class WebsiteGenerationService
             'stats_strip' => $statsStrip,
         ];
 
-        // Build Product Showcase & Offerings strictly from confirmed text.
-        $usedProductIds = [];
+        // Build Product Showcase & Offerings strictly from confirmed text,
+        // sharing $usedAssetIds so no uploaded image is ever reused across sections.
         $productShowcase = ($categoryKey === 'dining' || $categoryKey === 'retail')
-            ? $this->buildProductShowcase($name, $corpus, $organizedAssets['food_and_products'], $usedProductIds)
+            ? $this->buildProductShowcase($name, $corpus, $organizedAssets['food_and_products'], $usedAssetIds)
             : null;
 
-        $usedOfferingIds = [];
-        $offerings = $this->buildCategoryOfferings($categoryKey, $category, $city, $organizedAssets, $facts, $usedOfferingIds);
+        $offerings = $this->buildCategoryOfferings($categoryKey, $category, $city, $organizedAssets, $facts, $usedAssetIds);
         $amenities = $this->buildCategoryAmenities($categoryKey, $city, $category, $facts);
         $policies = $this->buildCategoryPolicies($categoryKey, $facts);
 
         // Build Branches (only when the project's own text names them)
         $branches = $facts['branches'] ?? [];
 
-        // Curate Gallery items (ensuring logos and duplicates are excluded)
+        // Curate Gallery items strictly from remaining unused assets (zero cross-section reuse)
         $gallery = [];
         $seenUrls = [];
 
         $allVisualCandidates = array_merge(
             $organizedAssets['gallery'],
             $organizedAssets['branches'],
-            $organizedAssets['food_and_products'],
-            $organizedAssets['rooms'] ?? [],
             $organizedAssets['facilities'] ?? [],
+            $organizedAssets['rooms'] ?? [],
+            $organizedAssets['food_and_products'],
             $organizedAssets['press_and_promo']
         );
 
         foreach ($allVisualCandidates as $img) {
             if (empty($img['url']) || isset($seenUrls[$img['url']])) {
+                continue;
+            }
+
+            if (!empty($img['id']) && isset($usedAssetIds[$img['id']])) {
                 continue;
             }
 
@@ -495,6 +498,9 @@ class WebsiteGenerationService
             }
 
             $seenUrls[$img['url']] = true;
+            if (!empty($img['id'])) {
+                $usedAssetIds[$img['id']] = true;
+            }
 
             $title = $img['title'] ?: ucwords(str_replace(['_', '-'], ' ', pathinfo($img['file_name'], PATHINFO_FILENAME)));
             // Prevent repetitive generic "Specialty Cake Showcase" titles
@@ -528,11 +534,12 @@ class WebsiteGenerationService
         // layout stay consistent when information is missing.
         $eligibleSections = array_values(array_filter(
             $eligibleSections,
-            static function (string $section) use ($productShowcase, $branches, $faqs, $offerings): bool {
+            static function (string $section) use ($productShowcase, $branches, $faqs, $offerings, $gallery): bool {
                 return match ($section) {
                     'Product Showcase' => !empty($productShowcase),
                     'Branches' => !empty($branches),
                     'FAQs' => !empty($faqs),
+                    'Gallery' => !empty($gallery),
                     'Services', 'Menu & Specialties', 'Accommodations' => !empty($offerings),
                     default => true,
                 };
@@ -837,12 +844,46 @@ class WebsiteGenerationService
                         !empty($item['is_specialty']) ? 'Signature' : null,
                     ]);
 
+                    // Choose candidate pool based on business category
+                    $candidatePool = match ($categoryKey) {
+                        'lodging' => array_merge($roomAssets, $organizedAssets['facilities'] ?? []),
+                        'dining', 'retail' => $foodAssets,
+                        default => array_merge(
+                            $organizedAssets['facilities'] ?? [],
+                            $organizedAssets['gallery'] ?? [],
+                            $foodAssets,
+                            $roomAssets
+                        ),
+                    };
+
+                    $posKeywords = array_values(array_filter([$item['name'], $item['category'] ?? null, $item['desc'] ?? null]));
+                    $negKeywords = [];
+                    $prefSubCat = null;
+
+                    if ($categoryKey === 'lodging') {
+                        $itemNameLower = strtolower($item['name'] . ' ' . ($item['desc'] ?? ''));
+                        if (str_contains($itemNameLower, 'triple') || str_contains($itemNameLower, 'three') || str_contains($itemNameLower, 'family')) {
+                            $posKeywords = array_merge($posKeywords, ['triple', 'three', 'family']);
+                            $negKeywords = ['double', 'suite', 'bathroom'];
+                            $prefSubCat = 'room_triple';
+                        } elseif (str_contains($itemNameLower, 'suite') || str_contains($itemNameLower, 'presidential')) {
+                            $posKeywords = array_merge($posKeywords, ['suite', 'executive', 'luxury']);
+                            $negKeywords = ['triple', 'bathroom'];
+                            $prefSubCat = 'room_suite';
+                        } else {
+                            $posKeywords = array_merge($posKeywords, ['double', 'standard', 'deluxe', 'room', 'bed']);
+                            $negKeywords = ['triple', 'bathroom'];
+                            $prefSubCat = 'room_double';
+                        }
+                    }
+
                     // Try to semantically match an image for this offering
                     $matchedAsset = $this->selectBestImage(
-                        $foodAssets,
-                        array_filter([$item['name'], $item['category'] ?? null]),
-                        [],
-                        $usedAssetIds
+                        $candidatePool,
+                        $posKeywords,
+                        $negKeywords,
+                        $usedAssetIds,
+                        $prefSubCat
                     );
 
                     $customOfferings[] = [
@@ -921,31 +962,87 @@ class WebsiteGenerationService
     }
 
     /**
-     * Build grounded FAQs based strictly on confirmed business facts.
+     * Build grounded FAQs based strictly on confirmed business facts and category.
      */
     protected function buildCategoryFaqs(string $categoryKey, string $name, string $city, array $facts): array
     {
-        $phone = $facts['phone'] ?? '+91 94220 45678';
-        $address = $facts['address'] ?? "Tarabai Road, {$city}";
+        $phone = $facts['phone'] ?? null;
+        $address = $facts['address'] ?? ($city ? "Located in {$city}" : null);
+        $hours = $facts['operating_hours'] ?? null;
+        $faqs = [];
 
-        return [
-            [
-                'q' => "Are pure vegetarian (eggless) bakery options available at {$name}?",
-                'a' => "Yes, absolutely. The vast majority of our products — including our fresh daily breads, pav, maske khari, rusks, and tea-time cookies — are 100% pure vegetarian (eggless). We also craft dedicated 100% eggless celebration cakes on order.",
-            ],
-            [
-                'q' => "Where are your branches located in {$city}?",
-                'a' => "{$name} operates 3 convenient locations across {$city}: our Main Heritage Bakery on Tarabai Road (near Mahalaxmi Temple), our Rankala Lake Promenade outlet, and our Mahaveer College branch.",
-            ],
-            [
-                'q' => "How can I place custom cake orders or bulk wedding orders?",
-                'a' => "You can place custom cake and bulk bakery orders by visiting any of our branches or by calling us directly at {$phone}. We recommend booking custom tiered cakes at least 24 hours in advance.",
-            ],
-            [
-                'q' => "What are the daily operating hours of {$name}?",
-                'a' => "Our main Tarabai Road bakery opens early at 6:00 AM every morning with hot, fresh breads and remains open until 10:00 PM daily, seven days a week.",
-            ],
-        ];
+        if ($categoryKey === 'lodging') {
+            $checkIn = $facts['check_in'] ?? null;
+            $checkOut = $facts['check_out'] ?? null;
+            if ($checkIn || $checkOut) {
+                $faqs[] = [
+                    'q' => "What are the check-in and check-out times at {$name}?",
+                    'a' => trim(($checkIn ? "Check-in is at {$checkIn}." : '') . ' ' . ($checkOut ? "Check-out is at {$checkOut}." : '')),
+                ];
+            }
+            if ($address) {
+                $faqs[] = [
+                    'q' => "Where is {$name} located?",
+                    'a' => "{$name} is located at {$address}" . ($city && !str_contains(strtolower($address), strtolower($city)) ? ", {$city}" : '') . '.',
+                ];
+            }
+            if ($phone) {
+                $faqs[] = [
+                    'q' => "How can guests contact {$name} for room availability or inquiries?",
+                    'a' => "You can reach {$name} directly by phone at {$phone} for room availability and booking inquiries.",
+                ];
+            }
+            if ($hours) {
+                $faqs[] = [
+                    'q' => "What are the reception or operating hours at {$name}?",
+                    'a' => "Operating schedule: {$hours}.",
+                ];
+            }
+            return $faqs;
+        }
+
+        if ($categoryKey === 'dining') {
+            if ($address) {
+                $faqs[] = [
+                    'q' => "Where is {$name} located?",
+                    'a' => "{$name} is located at {$address}" . ($city && !str_contains(strtolower($address), strtolower($city)) ? ", {$city}" : '') . '.',
+                ];
+            }
+            if ($hours) {
+                $faqs[] = [
+                    'q' => "What are the opening hours of {$name}?",
+                    'a' => "Our current operating hours are: {$hours}.",
+                ];
+            }
+            if ($phone) {
+                $faqs[] = [
+                    'q' => "How can I place an order or contact {$name}?",
+                    'a' => "You can reach {$name} directly at {$phone} for orders and inquiries.",
+                ];
+            }
+            return $faqs;
+        }
+
+        if ($address) {
+            $faqs[] = [
+                'q' => "Where can customers visit {$name}?",
+                'a' => "{$name} is located at {$address}" . ($city && !str_contains(strtolower($address), strtolower($city)) ? ", {$city}" : '') . '.',
+            ];
+        }
+        if ($hours) {
+            $faqs[] = [
+                'q' => "What are the operating hours for {$name}?",
+                'a' => "Operating hours: {$hours}.",
+            ];
+        }
+        if ($phone) {
+            $faqs[] = [
+                'q' => "How can I contact {$name}?",
+                'a' => "Call {$name} directly at {$phone} for inquiries.",
+            ];
+        }
+
+        return $faqs;
     }
 
     /**

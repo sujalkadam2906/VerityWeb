@@ -896,15 +896,11 @@ SYS;
             }
         }
 
-        // If no exterior/interior hero candidate was found, pick an aesthetic food or room photo
-        // (NEVER a logo, founder, or tiny pdf embedded icon)
+        // If no exterior/interior hero candidate was found, check general gallery photos only
+        // (NEVER steal specific room/product photos, logos, founders, or tiny pdf icons)
         if (!$classified['hero_candidate']) {
-            $pool = array_merge($classified['rooms'], $classified['food_and_products'], $classified['gallery']);
-            foreach ($pool as $candidate) {
-                if ($candidate['category'] !== 'logo'
-                    && $candidate['category'] !== 'founder'
-                    && (!$candidate['is_pdf_embedded'] || ($candidate['width'] >= 500))
-                ) {
+            foreach ($classified['gallery'] as $candidate) {
+                if (!$candidate['is_pdf_embedded'] || ($candidate['width'] >= 500)) {
                     $classified['hero_candidate'] = $candidate;
                     break;
                 }
